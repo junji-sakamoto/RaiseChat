@@ -1,0 +1,11 @@
+// データベースの表の定義。設計は docs/04-database.md を参照。
+// 表はフェーズ2から追加する。
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}

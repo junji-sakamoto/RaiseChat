@@ -1,0 +1,21 @@
+# 開発用のデータベース。PCの中からだけ接続できる
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: raisechat-db
+    environment:
+      POSTGRES_USER: raisechat
+      POSTGRES_PASSWORD: raisechat
+      POSTGRES_DB: raisechat
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U raisechat -d raisechat"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  db-data:
