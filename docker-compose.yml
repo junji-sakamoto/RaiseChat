@@ -1,4 +1,4 @@
-# 開発用のデータベース。PCの中からだけ接続できる
+# 開発用のデータベースとRedis。PCの中からだけ接続できる
 services:
   db:
     image: postgres:17-alpine
@@ -13,6 +13,19 @@ services:
       - db-data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U raisechat -d raisechat"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  # Redis互換のValkey。公開先のRenderと同じ種類と版。消えてもよいものだけを置く
+  redis:
+    image: valkey/valkey:8-alpine
+    container_name: raisechat-redis
+    command: ["valkey-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
       interval: 2s
       timeout: 3s
       retries: 15

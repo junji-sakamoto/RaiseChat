@@ -4,9 +4,19 @@ const MAX_KEYS = 10_000;
 
 type Entry = { count: number; resetAt: number };
 
+export function tooManyAttempts(waitMs: number): ApiError {
+  const seconds = Math.ceil(waitMs / 1000);
+  return new ApiError(
+    429,
+    "TOO_MANY_ATTEMPTS",
+    `試行回数が多すぎます。約${Math.ceil(seconds / 60)}分後に試してください`,
+    { headers: { "Retry-After": String(seconds) } },
+  );
+}
+
 /**
- * 一定時間内の回数を制限する。
- * サーバー1台で動かす前提でメモリに数える。再起動すると数え直しになる。
+ * 一定時間内の回数を、このサーバーのメモリで制限する。再起動すると数え直しになる。
+ * ふだんはRedisで数え(rate-limit.service.ts)、Redisを使えないときだけ使う。
  */
 export class RateLimiter {
   private readonly entries = new Map<string, Entry>();
@@ -26,13 +36,7 @@ export class RateLimiter {
       this.entries.set(key, entry);
     }
     if (entry.count >= this.limit) {
-      const seconds = Math.ceil((entry.resetAt - now) / 1000);
-      throw new ApiError(
-        429,
-        "TOO_MANY_ATTEMPTS",
-        `試行回数が多すぎます。約${Math.ceil(seconds / 60)}分後に試してください`,
-        { headers: { "Retry-After": String(seconds) } },
-      );
+      throw tooManyAttempts(entry.resetAt - now);
     }
     entry.count += 1;
   }
@@ -47,10 +51,6 @@ export class RateLimiter {
     this.entries.delete(key);
   }
 
-  clear(): void {
-    this.entries.clear();
-  }
-
   // 記録が増え続けてメモリを使い切るのを防ぐ
   private makeRoom(now: number): void {
     if (this.entries.size < MAX_KEYS) return;
@@ -63,12 +63,3 @@ export class RateLimiter {
     }
   }
 }
-
-const MINUTE = 60 * 1000;
-
-/** 同じIDと接続元の組み合わせでの、ログインの失敗 */
-export const loginByIdAndIp = new RateLimiter(5, 15 * MINUTE);
-/** 接続元を変えながら、同じIDを狙う場合 */
-export const loginById = new RateLimiter(20, 15 * MINUTE);
-/** 同じ接続元からの新規登録。学校など、複数人が同じ接続元になる場合も考えた回数 */
-export const registerByIp = new RateLimiter(30, 60 * MINUTE);

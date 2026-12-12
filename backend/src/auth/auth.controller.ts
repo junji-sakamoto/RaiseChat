@@ -58,11 +58,10 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
-    const session = await this.sessions.find(
-      readSessionToken(request.headers.cookie),
-    );
-    if (session) {
-      await this.sessions.delete(session.id);
+    const token = readSessionToken(request.headers.cookie);
+    const session = await this.sessions.find(token);
+    if (token && session) {
+      await this.sessions.delete(token);
       this.realtime.disconnectSession(session.id);
     }
     response.set("Set-Cookie", clearedSessionCookie());

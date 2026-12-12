@@ -43,6 +43,8 @@
 | PUT | `/api/me/avatar` | アバターの変更 | 本人 | A-4 |
 | GET | `/api/users/:userId/avatar` | アバター画像 | 同じワークスペースの人 | A-4 |
 
+動作確認の `GET /api/health` は、`{ "status": "ok", "database": "ok", "redis": "ok" }` を返す。データベースにつながらないと503になる。Redisはなくても動くため、使えなくても200のままで、`redis` が `unavailable`(つながらない)か `off`(設定なし)になる。
+
 ### ワークスペース
 
 | メソッド | URL | 内容 | 使える人 | 要件 |

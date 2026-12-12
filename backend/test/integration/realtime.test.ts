@@ -1,7 +1,6 @@
-import { io as connect, type Socket } from "socket.io-client";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
-import { SessionService } from "../../src/auth/session.service.js";
-import { startTestApp, type TestApp } from "../support/test-app.js";
+import { tryConnect as connectTo } from "../support/socket.js";
+import { login as loginTo, startTestApp, type TestApp } from "../support/test-app.js";
 
 let t: TestApp;
 beforeAll(async () => {
@@ -10,29 +9,9 @@ beforeAll(async () => {
 afterAll(() => t.app.close());
 beforeEach(() => t.reset());
 
-/** 接続を試し、結果が出るまで待つ */
-async function tryConnect(headers: Record<string, string> = {}) {
-  const socket: Socket = connect(t.url, {
-    forceNew: true,
-    reconnection: false,
-    extraHeaders: headers,
-  });
-  const error = await new Promise<string | null>((resolve) => {
-    socket.once("connect", () => resolve(null));
-    socket.once("connect_error", (e) => resolve(e.message));
-  });
-  return { socket, error };
-}
-
-async function login() {
-  const user = await t.db.user.upsert({
-    where: { loginId: "tanaka" },
-    update: {},
-    create: { loginId: "tanaka", displayName: "tanaka", passwordHash: "-" },
-  });
-  const token = await t.app.get(SessionService).create(user.id);
-  return `raisechat_session=${token}`;
-}
+const tryConnect = (headers?: Record<string, string>) =>
+  connectTo(t.url, headers);
+const login = async () => (await loginTo(t)).cookie;
 
 it("ログインしていないと接続できない", async () => {
   expect((await tryConnect()).error).toBe("UNAUTHORIZED");
