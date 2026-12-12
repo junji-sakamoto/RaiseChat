@@ -10,5 +10,10 @@ export function countUnread(
   userId: string,
   lastReadAt: Date,
 ): number {
-  return messages.filter((message) => message.createdAt < lastReadAt).length;
+  return messages.filter(
+    (message) =>
+      message.createdAt > lastReadAt &&
+      message.authorId !== userId &&
+      message.parentId === null,
+  ).length;
 }
