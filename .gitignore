@@ -2,14 +2,15 @@
 node_modules/
 
 # ビルド結果
-.next/
-out/
-build/
+dist/
 *.tsbuildinfo
-next-env.d.ts
+# 分割前の構成で作られたもの。手元に残っていても登録しない
+/.next/
+/next-env.d.ts
+/src/generated/
 
 # 自動生成されるコード
-src/generated/
+backend/src/generated/
 
 # 環境変数(秘密情報を含む)。見本だけ登録する
 .env

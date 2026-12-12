@@ -2,27 +2,40 @@
 
 ## 1. 全体図
 
+フロントエンド(画面)、バックエンド(API)、データベースの3つに分けている。
+
 ```mermaid
 flowchart LR
     B[ブラウザ]
-    subgraph Render
-        subgraph APP["server.ts"]
-            N["Next.js<br>画面とAPI"]
-            I["Socket.IO<br>リアルタイム配信"]
-        end
+    F["フロントエンド<br>React + Vite<br>5173番"]
+    subgraph BE["バックエンド(NestJS) 3000番"]
+        A["API"]
+        I["Socket.IO<br>リアルタイム配信"]
     end
-    subgraph Supabase
-        D[(PostgreSQL)]
-        F[ファイル保存]
-    end
-    B -->|HTTP: 取得と書き込み| N
-    I -->|WebSocket: 変更のお知らせ| B
-    N --> D
-    N --> F
-    N -->|配信を依頼| I
+    D[("データベース<br>PostgreSQL<br>5432番")]
+    S[ファイル保存]
+    B -->|画面を開く| F
+    F -->|HTTP: 取得と書き込み| A
+    I -->|WebSocket: 変更のお知らせ| F
+    A -->|配信を依頼| I
+    A --> D
+    A --> S
 ```
 
-開発中は、PostgreSQLをPC内のDockerで動かし、ファイルもPC内に保存する。
+### 開発中
+
+- ブラウザで開くのは http://localhost:5173 だけ。`/api` と `/socket.io` への通信は、Viteがバックエンドへ取り次ぐ
+- ブラウザからは1つのサイトに見えるため、ログインのCookieがそのまま届く
+- PostgreSQLはPC内のDockerで動かし、ファイルもPC内に保存する
+
+### 公開時
+
+コードは分けているが、Renderのサービスは1つにし、ビルドした画面もバックエンドから配る。理由は次の2つ。
+
+- 別々のURLにすると、ブラウザが別のサイトとみなし、今の設定のCookie(`SameSite=Lax`)が届かなくなる
+- 無料枠を1つ分で済ませられる
+
+データベースとファイル保存にはSupabaseを使う。
 
 ## 2. 2種類の通信
 
@@ -71,16 +84,31 @@ Socket.IOの「部屋」を使い、部屋に入っている接続だけに配�
 
 ## 5. コードの役割分担
 
+### フロントエンド(`frontend/src/`)
+
 | 場所 | 役割 |
 |---|---|
-| `src/app/` | 画面と、APIの入口 |
-| `src/components/` | 画面の部品 |
-| `src/server/auth/` | パスワードとセッション |
-| `src/server/permissions.ts` | 権限の確認。すべてのAPIが使う |
-| `src/server/services/` | 保存や取得などの本体の処理 |
-| `src/server/realtime/` | Socket.IOの接続と配信 |
-| `src/server/storage/` | ファイル保存。PC内とSupabaseを切り替える |
-| `src/lib/` | 画面とサーバーの両方で使う型と入力ルール |
+| `router.tsx` | URLと画面の対応 |
+| `pages/` | 画面 |
+| `components/` | 画面の部品 |
+| `auth/` | ログイン中の本人の情報、ログインが必要な画面の保護、入力ルール |
+| `api/` | バックエンドとの通信 |
+
+### バックエンド(`backend/src/`)
+
+| 場所 | 役割 |
+|---|---|
+| `auth/` | 新規登録、ログイン、セッション。`session.guard.ts` が全APIのログインを確認する |
+| `me/`、`health/` など | 機能ごとのAPI。入口は `*.controller.ts`、本体の処理は `*.service.ts` |
+| `realtime/` | Socket.IOの接続と配信 |
+| `prisma/` | データベースへの接続 |
+| `common/` | 送信元の確認、入力の検証、エラーの返し方など、共通の仕組み |
+| `permissions/`(フェーズ3で作る) | 権限の確認。すべてのAPIが使う |
+| `storage/`(フェーズ7で作る) | ファイル保存。PC内とSupabaseを切り替える |
+
+表の定義とマイグレーションは `backend/prisma/` に置く。
+
+入力ルールとAPIの型は、両方に同じものを置いている(`auth-schema.ts`、`api-types.ts` と `types.ts`)。必ず守るのはバックエンド側で、フロントエンド側は間違いを早く知らせるために使う。片方を変えたら、もう片方も変える。
 
 APIの処理は、どれも同じ順番にする: **ログイン確認 → 入力の検証 → 権限確認 → 処理 → 配信 → 返事**
 
@@ -90,29 +118,31 @@ APIの処理は、どれも同じ順番にする: **ログイン確認 → 入�
 
 | 技術 | 理由 |
 |---|---|
-| TypeScript | 画面とサーバーを1つの言語で書ける。間違いを実行前に見つけやすい |
-| Next.js | 画面とAPIを1つのプロジェクトにまとめられる |
+| TypeScript | フロントエンドとバックエンドを1つの言語で書ける。間違いを実行前に見つけやすい |
+| React、Vite、React Router | 画面だけを受け持つ構成にできる。以前の課題で使った経験がある |
+| NestJS | 機能ごとに入口と処理を分ける形が決まっている。以前の課題で使った経験がある |
 | Socket.IO | 再接続と部屋の機能が最初からある |
 | PostgreSQL | ユーザー、チャンネル、メッセージのように、関係のあるデータの扱いに向く |
 | Prisma | 表の定義をコードで管理でき、TypeScriptの型も作られる |
 | TanStack Query | 取得したデータの保持と更新を任せられる |
-| Zod | 入力ルールを1か所に書き、画面とサーバーで共用できる |
+| Zod | 入力ルールと、そこから作る型を1か所に書ける。フロントエンドとバックエンドで同じ書き方ができる |
 | Render | WebSocketを使うサーバーを動かせる。VercelではSocket.IOのサーバーを動かせない |
 | Supabase | データベースとファイル保存を1つのサービスで用意できる |
 
 認証は自作する。必要なのはユーザーIDとパスワードだけで、Supabaseの標準の認証はメールアドレスを前提としているため。
 
+最初はNext.jsで画面とAPIを1つにまとめていたが、フェーズ2の後に分けた。以前の課題とそろえ、画面、API、データベースの役割をはっきりさせるため。
+
 ### 版の固定
 
-次の3つは、最新版ではなく、組み合わせて使える版に固定している。
+次の2つは、最新版ではなく、組み合わせて使える版に固定している。
 
 | 技術 | 版 | 理由 |
 |---|---|---|
-| TypeScript | 6.0.3 | Next.js用のESLint設定が、7系に対応していない |
-| ESLint | 9.39.5 | Next.js用のESLint設定が使う部品が、10系に対応していない。9系はサポートが終了しているため、対応され次第上げる |
+| TypeScript | 6.0.3 | NestJSのビルドの道具で、7系をまだ確かめていない |
 | Prisma | 7.10.1 | 8系は正式版になる前の段階(RC版) |
 
-また、Prismaのコマンドが使う部品 `effect` は、脆弱性を修正した版を `package.json` の `overrides` で指定している。
+また、Prismaのコマンドが使う部品 `effect` と、NestJSのコマンドが使う部品 `minimatch` は、脆弱性を修正した版を `backend/package.json` の `overrides` で指定している。
 
 ## 7. 安全対策
 
