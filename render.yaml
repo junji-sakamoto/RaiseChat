@@ -1,0 +1,22 @@
+# 公開先(Render)の設定。手順は docs/09-deploy.md
+services:
+  - type: web
+    name: raisechat
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    # GitHubの自動チェックが成功したときだけ公開する
+    autoDeployTrigger: checksPass
+    # 無料プランでは公開直前の専用コマンドが使えないため、ビルドの最後に表を更新する
+    buildCommand: npm ci --include=dev && npm run build && npx prisma migrate deploy
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 26.13.0
+      - key: PORT
+        value: 10000
+      # 値はRenderの画面で入力する。ここには書かない
+      - key: DATABASE_URL
+        sync: false
