@@ -20,6 +20,28 @@ describe("parseEnv", () => {
     expect(() => parseEnv({})).toThrow(/DATABASE_URL/);
   });
 
+  it.each([
+    DATABASE_URL,
+    "postgresql://postgres.ref:secret@aws-1.pooler.supabase.com:5432/postgres",
+  ])("正しい形の接続先 %s を受け付ける", (url) => {
+    expect(parseEnv({ DATABASE_URL: url }).DATABASE_URL).toBe(url);
+  });
+
+  it.each([
+    ["先頭が2回ある", "postgresql://postgresql://user:secret@host:5432/app"],
+    ["パスワードがない", "postgresql://user@host:5432/secret"],
+    ["データベース名がない", "postgresql://user:secret@host:5432"],
+    ["@ がない", "postgresql://host/user:secret/app"],
+    ["パスワードに / がある", "postgresql://user:sec/ret-secret@host:5432/app"],
+    ["前後に [ ] がある", "postgresql://user:[secret]@host:5432/app"],
+    ["前に [ が残っている", "postgresql://user:[secret@host:5432/app"],
+    ["後ろに ] が残っている", "postgresql://user:secret]@host:5432/app"],
+  ])("形の崩れた接続先を、値を見せずに断る: %s", (_name, url) => {
+    const parse = () => parseEnv({ DATABASE_URL: url });
+    expect(parse).toThrow(/DATABASE_URL/);
+    expect(parse).not.toThrow(/secret/);
+  });
+
   it("エラーに設定値を含めない", () => {
     const parse = () => parseEnv({ DATABASE_URL: "mysql://user:secret@host/db" });
     expect(parse).toThrow(/DATABASE_URL/);
