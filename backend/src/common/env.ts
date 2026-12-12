@@ -1,10 +1,32 @@
 import { z } from "zod";
 
+/**
+ * 接続先の形の間違いを探し、直し方を返す。
+ * 形が崩れたままPrismaに渡すと、パスワードがデータベース名の一部としてログに出ることがある。
+ */
+function findUrlMistake(value: string): string | null {
+  const { username, password, pathname } = new URL(value);
+  const database = pathname.slice(1);
+  if (!username || !password || !database || /[/@]/.test(database)) {
+    return "postgresql://ユーザー名:パスワード@接続先:5432/データベース名 の形にしてください。postgresql:// は先頭に1回だけ書きます";
+  }
+  if (/^(\[|%5B)|(\]|%5D)$/i.test(password)) {
+    return "パスワードの前後の [ と ] を消してください";
+  }
+  return null;
+}
+
 const envSchema = z.object({
-  DATABASE_URL: z.url({
-    protocol: /^postgres(ql)?$/,
-    error: "postgresql:// で始まる接続先を設定してください",
-  }),
+  DATABASE_URL: z
+    .url({
+      protocol: /^postgres(ql)?$/,
+      error: "postgresql:// で始まる接続先を設定してください",
+      abort: true,
+    })
+    .superRefine((value, context) => {
+      const message = findUrlMistake(value);
+      if (message) context.addIssue({ code: "custom", message });
+    }),
   // データベースの証明書の場所。backendフォルダからの相対パスでもよい
   DATABASE_CA_FILE: z.string().min(1).optional(),
   // 待ち受ける範囲。開発中は自分のPCからだけ、公開先では外からも受ける(0.0.0.0)
