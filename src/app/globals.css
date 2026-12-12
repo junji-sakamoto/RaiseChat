@@ -1,0 +1,5 @@
+@import "tailwindcss";
+
+body {
+  font-family: "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+}
