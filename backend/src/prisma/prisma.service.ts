@@ -1,6 +1,6 @@
 import { Injectable, type OnModuleDestroy } from "@nestjs/common";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { parseEnv } from "../common/env.js";
+import { databaseConnection } from "../common/database-connection.js";
 import { PrismaClient } from "../generated/prisma/client.js";
 
 /** データベースの操作。最初に使うときに接続する */
@@ -9,7 +9,7 @@ export class PrismaService extends PrismaClient implements OnModuleDestroy {
   constructor() {
     super({
       adapter: new PrismaPg({
-        connectionString: parseEnv(process.env).DATABASE_URL,
+        ...databaseConnection(process.env).app,
         connectionTimeoutMillis: 5000,
       }),
     });

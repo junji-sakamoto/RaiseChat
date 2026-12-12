@@ -12,15 +12,23 @@
 ## 1. Supabase(データベース)
 
 1. https://supabase.com でアカウントを作り、新しいプロジェクトを作る
-   - Region: Singapore(Renderと同じ地域にして、通信を速くする)
+   - Region: 「Need a specific region?」を押し、Southeast Asia (Singapore) を選ぶ。Renderと同じ地域にして、通信を速くする。「Asia-Pacific」のままだとシドニーになることがあり、後から変えられない
    - Database Password: 自動生成されたものを使い、安全な場所に控える
-2. Integrations → Data API を開き、「Enable Data API」をオフにする。アプリは使わないため
+   - Enable Data API: オフ。アプリは使わないため
+2. 左の「Database」→「Settings」の「SSL Configuration」で、「Enforce SSL on incoming connections」をオンにし、暗号化しない接続を断る
 3. 画面上部の「Connect」を開き、**Session pooler**(ポート5432)の接続先をコピーする
 4. `[YOUR-PASSWORD]` を、1で控えたパスワードに置き換える
 
-> **未確定**: データベースとの通信を暗号化する指定(証明書の設定)は、最初の公開作業で実際に試して、ここに書く。それまでは利用者に公開しない。
-
 Direct connectionは、無料プランではIPv6でしか使えないため選ばない。
+
+### 通信の暗号化
+
+アプリとデータベースの間はインターネットを通るため、次のように守る。
+
+- 通信を暗号化し、証明書で接続先が本物のSupabaseかを確かめる。確かめられなければつながない
+- 証明書は `backend/certs/supabase-ca.crt`。「SSL Configuration」の「Download certificate」で入手したもので、パスワードは含まない。有効期限は2031年4月26日
+- 証明書の場所は `DATABASE_CA_FILE` で指定する。PCの外のデータベースには、この指定がないとつながらない
+- アプリとマイグレーションの両方に同じ確認を行う。設定は `backend/src/common/database-connection.ts` にまとめている
 
 ## 2. Render(アプリ)
 

@@ -5,6 +5,8 @@ const envSchema = z.object({
     protocol: /^postgres(ql)?$/,
     error: "postgresql:// で始まる接続先を設定してください",
   }),
+  // データベースの証明書の場所。backendフォルダからの相対パスでもよい
+  DATABASE_CA_FILE: z.string().min(1).optional(),
   // 待ち受ける範囲。開発中は自分のPCからだけ、公開先では外からも受ける(0.0.0.0)
   HOST: z.string().min(1).default("127.0.0.1"),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
