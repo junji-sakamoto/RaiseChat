@@ -11,6 +11,7 @@ import { HealthController } from "./health/health.controller.js";
 import { MeController } from "./me/me.controller.js";
 import { PrismaModule } from "./prisma/prisma.module.js";
 import { RealtimeModule } from "./realtime/realtime.module.js";
+import { RedisModule } from "./redis/redis.module.js";
 
 // 公開時だけ、ビルドした画面もここから配る。開発中の画面はViteが配る
 const frontend =
@@ -22,6 +23,18 @@ const frontend =
           ),
           // 存在しないAPIには、画面ではなく404を返す
           exclude: ["/api", "/api/{*path}"],
+          serveStaticOptions: {
+            // assetsの中は、内容が変わるとファイル名も変わるため、ブラウザに長く覚えさせる。
+            // index.html などは、標準の設定のまま毎回新しいものがないか確かめさせる
+            setHeaders: (response, path) => {
+              if (/[\\/]assets[\\/][^\\/]+$/.test(path)) {
+                response.set(
+                  "Cache-Control",
+                  "public, max-age=31536000, immutable",
+                );
+              }
+            },
+          },
         }),
       ]
     : [];
@@ -29,6 +42,7 @@ const frontend =
 @Module({
   imports: [
     PrismaModule,
+    RedisModule,
     SessionModule,
     RealtimeModule,
     AuthModule,

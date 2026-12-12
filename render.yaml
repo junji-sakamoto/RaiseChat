@@ -1,5 +1,13 @@
 # 公開先(Render)の設定。手順は docs/09-deploy.md
 services:
+  # Redis互換のデータ置き場。消えてもよいものだけを置く。無料プランでは再起動すると空になる
+  - type: keyvalue
+    name: raisechat-redis
+    plan: free
+    region: singapore
+    # 外からの接続をすべて断る。同じRenderの中のアプリだけが使える
+    ipAllowList: []
+    maxmemoryPolicy: allkeys-lru
   - type: web
     name: raisechat
     runtime: node
@@ -27,6 +35,11 @@ services:
       # Supabaseの証明書。秘密ではないためリポジトリに置く
       - key: DATABASE_CA_FILE
         value: certs/supabase-ca.crt
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: raisechat-redis
+          property: connectionString
       # 値はRenderの画面で入力する。ここには書かない
       - key: DATABASE_URL
         sync: false

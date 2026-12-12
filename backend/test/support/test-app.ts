@@ -3,13 +3,10 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
 import { AppModule } from "../../src/app.module.js";
-import {
-  loginById,
-  loginByIdAndIp,
-  registerByIp,
-} from "../../src/auth/rate-limit.js";
+import { SessionService } from "../../src/auth/session.service.js";
 import { configureApp } from "../../src/common/configure-app.js";
 import { PrismaService } from "../../src/prisma/prisma.service.js";
+import { RedisService } from "../../src/redis/redis.service.js";
 
 /** 本番と同じ組み立てでアプリを起動する。ポートは空いている番号を使う */
 export async function startTestApp() {
@@ -24,14 +21,16 @@ export async function startTestApp() {
   const { port } = app.getHttpServer().address() as AddressInfo;
   const url = `http://127.0.0.1:${port}`;
   const db = app.get(PrismaService);
+  const redis = app.get(RedisService);
 
   return {
     app,
     db,
+    redis,
     url,
     async reset() {
       await db.user.deleteMany();
-      [loginById, loginByIdAndIp, registerByIp].forEach((l) => l.clear());
+      await redis.attempt((client) => client.flushdb());
     },
     get(path: string, cookie?: string) {
       const test = request(url).get(path);
@@ -51,6 +50,17 @@ export async function startTestApp() {
 }
 
 export type TestApp = Awaited<ReturnType<typeof startTestApp>>;
+
+/** 画面を通さずにログイン状態を作る */
+export async function login(t: TestApp) {
+  const user = await t.db.user.upsert({
+    where: { loginId: "tanaka" },
+    update: {},
+    create: { loginId: "tanaka", displayName: "tanaka", passwordHash: "-" },
+  });
+  const token = await t.app.get(SessionService).create(user.id);
+  return { userId: user.id, token, cookie: `raisechat_session=${token}` };
+}
 
 /** Set-Cookieの行を取り出す */
 export function setCookie(response: request.Response): string {

@@ -30,7 +30,7 @@ Slack風のチームチャットアプリです。ワークスペースの中に
 |---|---|---|
 | `frontend/` | 画面(React + Vite) | 5173 |
 | `backend/` | APIとリアルタイム配信(NestJS) | 3000 |
-| `docker-compose.yml` | データベース(PostgreSQL) | 5432 |
+| `docker-compose.yml` | データベース(PostgreSQL)、Redis | 5432、6379 |
 | `docs/` | 設計書 | |
 
 ## 使用技術
@@ -44,8 +44,8 @@ Slack風のチームチャットアプリです。ワークスペースの中に
 | Node.js | 26.13.0(24以上で動く想定) | サーバーの実行 |
 | npm | 11.20.0 | ライブラリの管理 |
 | PostgreSQL | 17.12 | データベース |
-| Docker | 29.9.3 | 開発用データベースの実行 |
-| Docker Compose | 5.7.1 | 開発用データベースの起動設定 |
+| Docker | 29.9.3 | 開発用データベースとRedisの実行 |
+| Docker Compose | 5.7.1 | 開発用データベースとRedisの起動設定 |
 
 ### フロントエンド(画面)
 
@@ -67,6 +67,8 @@ Slack風のチームチャットアプリです。ワークスペースの中に
 | NestJSの画面配信 | `@nestjs/serve-static` | 12.1.1 | 公開時に画面も配る |
 | NestJSが使う部品 | `reflect-metadata`、`rxjs` | 0.2.2、7.8.2 | NestJSの動作に必要 |
 | Socket.IO | `socket.io`、`socket.io-client`(テスト用) | 4.8.4 | リアルタイム通信 |
+| Redisの操作 | `ioredis` | 6.1.1 | ログイン確認のキャッシュ、試行回数の記録 |
+| Redisアダプター | `@socket.io/redis-adapter` | 8.3.0 | 配信を複数のサーバーで共有 |
 | Prisma | `prisma`、`@prisma/client`、`@prisma/adapter-pg` | 7.10.1 | データベースの操作 |
 | Zod | `zod` | 4.6.7 | 入力の検証 |
 | bcryptjs | `bcryptjs` | 3.0.3 | パスワードのハッシュ化 |
@@ -88,6 +90,7 @@ Slack風のチームチャットアプリです。ワークスペースの中に
 |---|---|---|
 | Render | 無料 | アプリ(画面、API、配信) |
 | Supabase | 無料 | 公開時のデータベース(PostgreSQL) |
+| Render Key Value | 無料 | 公開時のRedis(互換のValkey 8) |
 
 ### 導入予定
 
@@ -96,6 +99,7 @@ Slack風のチームチャットアプリです。ワークスペースの中に
 | 技術 | 用途 | 時期 |
 |---|---|---|
 | TanStack Query | 画面側のデータ管理 | フェーズ3 |
+| socket.io-client(画面側) | 配信の受け取り | フェーズ3 |
 | react-markdown、remark-gfm | Markdownの表示 | フェーズ4 |
 | Playwright | 画面操作の自動テスト | フェーズ4 |
 | Supabaseのファイル保存 | 公開時の画像、動画の保存 | フェーズ7 |
@@ -129,7 +133,7 @@ npm install
 ターミナルを2つ使います。
 
 ```bash
-# 1つ目: データベースとバックエンド
+# 1つ目: データベース、Redis、バックエンド
 docker compose up -d --wait
 cd backend
 npm run dev
@@ -141,7 +145,7 @@ cd frontend
 npm run dev
 ```
 
-http://localhost:5173 を開きます。フロントエンドとバックエンドは、それぞれのターミナルで `Ctrl + C` を押すと止まります。データベースは `docker compose down` で止まり、中身は残ります。
+http://localhost:5173 を開きます。フロントエンドとバックエンドは、それぞれのターミナルで `Ctrl + C` を押すと止まります。データベースとRedisは `docker compose down` で止まります。データベースの中身は残ります。
 
 ### その他のコマンド
 
@@ -151,7 +155,7 @@ http://localhost:5173 を開きます。フロントエンドとバックエン�
 |---|---|
 | `npm run lint` | 書き方の問題を調べる |
 | `npm run typecheck` | 型の間違いを調べる |
-| `npm test` | 自動テスト(バックエンドはデータベースの起動が必要。開発用のデータは消えない) |
+| `npm test` | 自動テスト(バックエンドはデータベースとRedisの起動が必要。開発用のデータは消えない) |
 | `npm run build` | 公開用に変換する |
 
 両方をビルドした後、`backend` で `npm start` を実行すると、公開時と同じ形で動きます。このときは http://localhost:3000 を開きます。

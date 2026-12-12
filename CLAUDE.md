@@ -15,14 +15,14 @@
 
 - `frontend/`: 画面(React + Vite、5173番)
 - `backend/`: APIと配信(NestJS、3000番)。表の定義は `backend/prisma/`
-- データベースは `docker-compose.yml`(PostgreSQL、5432番)。`.env` は一番上に置き、backendが読む
+- データベースとRedisは `docker-compose.yml`(PostgreSQL 5432番、Redis互換のValkey 6379番)。`.env` は一番上に置き、backendが読む
 
 ## コマンド
 
-- 一番上で `docker compose up -d --wait` / `docker compose down`: 開発用データベース
+- 一番上で `docker compose up -d --wait` / `docker compose down`: 開発用データベースとRedis
 - `backend` と `frontend` のそれぞれで `npm run dev`: 起動。両方必要で、開くのは http://localhost:5173
 - `backend` で `npm run db:migrate`: 作成済みのマイグレーションを開発用データベースに反映
-- `backend` の `npm test`: データベースの起動が必要。`raisechat_test` を使い、開発用のデータは消さない
+- `backend` の `npm test`: データベースとRedisの起動が必要。`raisechat_test` とRedisの1番を使い、開発用のデータは消さない
 - 完了前に必ず、`backend` と `frontend` の両方で通す: `npm run lint`、`npm run typecheck`、`npm test`、`npm run build`
 
 ## ブランチ運用
@@ -50,6 +50,8 @@
 - 権限の確認は `backend/src/permissions/` にまとめる(フェーズ3で作る)。画面でボタンを隠すだけで済ませない
 - 書き込みはHTTPのAPIだけで受ける。Socket.IOはサーバーからの配信専用で、DBへの保存後に送る
 - APIからの配信は `RealtimeGateway`、DBは `PrismaService` を、コンストラクターで受け取って使う
+- Redisは `RedisService` の `attempt()` で使い、失敗しても別の方法で続ける。消えてもよいものだけを置き、権限、所属、未読、メッセージは置かない
+- 接続の切断や部屋から外す処理は、`server.local` で先に行ってから全体に送る(docs/03-architecture.md の4)
 - エラーは `ApiError` を投げ、`{ error: { code, message } }` の形で返す。内部の詳細はサーバーのログだけに出す
 - 秘密の値は `.env` に置き、コード、ログ、ドキュメントに書かない。項目を増やしたら `.env.example` と `backend/src/common/env.ts` も直す
 - ライブラリを追加、更新したら、README.md の「使用技術」の版も直す

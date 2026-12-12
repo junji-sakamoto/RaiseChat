@@ -7,10 +7,14 @@ beforeAll(async () => {
 });
 afterAll(() => t.app.close());
 
-it("データベースにつながっていることを、ログインなしで確かめられる", async () => {
+it("データベースとRedisにつながっていることを、ログインなしで確かめられる", async () => {
   const response = await t.get("/api/health");
   expect(response.status).toBe(200);
-  expect(response.body).toEqual({ status: "ok", database: "ok" });
+  expect(response.body).toEqual({
+    status: "ok",
+    database: "ok",
+    redis: "ok",
+  });
 });
 
 it("存在しないAPIには、決まった形で404を返す", async () => {

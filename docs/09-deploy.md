@@ -6,6 +6,7 @@
 |---|---|---|
 | アプリ(フロントエンドとバックエンド) | Render | 無料 |
 | データベース | Supabase | 無料 |
+| Redis | RenderのKey Value | 無料 |
 
 初回だけ1と2を行う。その後は、`main` にマージして自動チェックが成功すると、Renderが自動で公開する。
 
@@ -47,13 +48,17 @@ Direct connectionは、無料プランではIPv6でしか使えないため選�
 3. `DATABASE_URL` の入力欄に、1で用意した接続先を貼る
 4. 作成すると、ビルドと公開が始まる
 
+Redis(`raisechat-redis`)も `render.yaml` から一緒に作られ、接続先の `REDIS_URL` は自動で設定される。入力は不要。無料のKey Valueは、Renderのワークスペースに1つだけ作れる。
+
+`render.yaml` を変えて `main` にマージすると、Blueprintに反映される。されないときは、Blueprintの画面で「Manual Sync」を押す。
+
 `DATABASE_URL` を後から直すときは、サービスの「Environment」で値を書き換えて保存する。Blueprintは作り直さない。
 
 サービスは1つで、バックエンドが画面も配る。理由は [構成](03-architecture.md#公開時) を参照。
 
 ## 3. 公開後の確認
 
-- `https://(公開URL)/api/health` が `{"status":"ok","database":"ok"}` を返す
+- `https://(公開URL)/api/health` が `{"status":"ok","database":"ok","redis":"ok"}` を返す。`redis` が `ok` でなくてもアプリは動くが、Renderの「Logs」と、`raisechat-redis` が動いているかを確かめる
 - 新規登録、ログアウト、ログインができる
 - `/workspaces` を直接開いても、画面が表示される
 - 存在しないIDで、`X-Forwarded-For` ヘッダーを毎回変えてログインの失敗を繰り返しても、6回目に429になる(接続元を偽っても、回数制限を避けられないことの確認)
@@ -74,5 +79,5 @@ Renderの「Logs」で理由を確かめる。
 ## 5. 無料プランの制約
 
 - 15分アクセスがないと停止し、次の表示に約1分かかる
-- 停止や再公開のたびに、ログインの試行回数の記録は数え直しになる。ログイン状態はデータベースにあるため残る
+- Redisは25MBまでで、再起動すると空になる。ログインの試行回数は数え直しになるが、ログイン状態はデータベースにあるため残る
 - Supabaseは7日間使わないと一時停止する。管理画面から再開する

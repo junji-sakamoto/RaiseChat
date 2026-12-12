@@ -16,6 +16,15 @@ describe("parseEnv", () => {
     expect(parseEnv({ DATABASE_URL, PORT: "8080" }).PORT).toBe(8080);
   });
 
+  it("REDIS_URLの形が違うと、値を見せずに断る", () => {
+    const REDIS_URL = "redis://:secret@localhost:6379";
+    expect(parseEnv({ DATABASE_URL, REDIS_URL }).REDIS_URL).toBe(REDIS_URL);
+    const parse = () =>
+      parseEnv({ DATABASE_URL, REDIS_URL: "https://:secret@localhost" });
+    expect(parse).toThrow(/REDIS_URL/);
+    expect(parse).not.toThrow(/secret/);
+  });
+
   it("DATABASE_URLがなければ、足りない項目を伝える", () => {
     expect(() => parseEnv({})).toThrow(/DATABASE_URL/);
   });

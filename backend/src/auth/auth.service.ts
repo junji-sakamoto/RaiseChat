@@ -3,7 +3,7 @@ import { ApiError } from "../common/api-error.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import type { LoginInput, RegisterInput } from "./auth-schema.js";
 import { hashPassword, verifyPassword } from "./password.js";
-import { loginById, loginByIdAndIp, registerByIp } from "./rate-limit.js";
+import { RateLimitService } from "./rate-limit.service.js";
 
 function isUniqueViolation(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "P2002";
@@ -11,14 +11,17 @@ function isUniqueViolation(error: unknown): boolean {
 
 @Injectable()
 export class AuthService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly limits: RateLimitService,
+  ) {}
 
   /** 新規登録。作ったユーザーのIDを返す */
   async register(
     { loginId, password }: RegisterInput,
     ip: string,
   ): Promise<string> {
-    registerByIp.consume(ip);
+    await this.limits.registerByIp.consume(ip);
     const passwordHash = await hashPassword(password);
     try {
       const user = await this.prisma.user.create({
@@ -37,8 +40,8 @@ export class AuthService {
   /** IDとパスワードを確かめ、ユーザーのIDを返す */
   async verify({ loginId, password }: LoginInput, ip: string): Promise<string> {
     const idAndIp = `${loginId} ${ip}`;
-    loginByIdAndIp.consume(idAndIp);
-    loginById.consume(loginId);
+    await this.limits.loginByIdAndIp.consume(idAndIp);
+    await this.limits.loginById.consume(loginId);
 
     const user = await this.prisma.user.findUnique({
       where: { loginId },
@@ -54,8 +57,8 @@ export class AuthService {
       );
     }
 
-    loginByIdAndIp.reset(idAndIp);
-    loginById.refund(loginId);
+    await this.limits.loginByIdAndIp.reset(idAndIp);
+    await this.limits.loginById.refund(loginId);
     return user.id;
   }
 }
