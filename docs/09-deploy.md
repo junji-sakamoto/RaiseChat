@@ -36,6 +36,7 @@ Direct connectionは、無料プランではIPv6でしか使えないため選�
 - `https://(公開URL)/api/health` が `{"status":"ok","database":"ok"}` を返す
 - 新規登録、ログアウト、ログインができる
 - `/workspaces` を直接開いても、画面が表示される
+- `cf-connecting-ip` ヘッダーを毎回変えてログインの失敗を繰り返しても、6回目に429になる(Cloudflareが偽の値を上書きしていることの確認)
 
 ## 4. 無料プランの制約
 

@@ -102,6 +102,17 @@ describe("ログイン", () => {
     expect(Number(response.get("Retry-After"))).toBeGreaterThan(0);
   });
 
+  it("接続元のヘッダーを偽装しても、回数の制限を避けられない", async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      const response = await signIn({ ...account, password: "wrong" })
+        .set("X-Forwarded-For", `203.0.113.${i}`)
+        .set("CF-Connecting-IP", `203.0.113.${i}`);
+      statuses.push(response.status);
+    }
+    expect(statuses).toEqual([401, 401, 401, 401, 401, 429]);
+  });
+
   it("別のサイトからの送信を断る", async () => {
     for (const origin of ["https://evil.example", null]) {
       const response = await t.post("/api/auth/login", {
