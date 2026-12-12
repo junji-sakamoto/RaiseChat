@@ -1,5 +1,3 @@
-@AGENTS.md
-
 # RaiseChat
 
 スクール課題のSlack風チャットアプリ。利用者は開発がほぼ初めてなので、説明は日本語で、専門用語には短い補足を付ける。
@@ -13,13 +11,19 @@
 
 設計を変えたら、同じブランチで該当するドキュメントも直す。
 
+## フォルダ
+
+- `frontend/`: 画面(React + Vite、5173番)
+- `backend/`: APIと配信(NestJS、3000番)。表の定義は `backend/prisma/`
+- データベースは `docker-compose.yml`(PostgreSQL、5432番)。`.env` は一番上に置き、backendが読む
+
 ## コマンド
 
-- `npm run db:up` / `npm run db:down`: 開発用データベース(Docker)
-- `npm run dev`: 起動。`next dev` を直接使うとSocket.IOが動かない
-- `npm run db:migrate`: 作成済みのマイグレーションを開発用データベースに反映
-- `npm test`: データベースの起動が必要。`raisechat_test` を使い、開発用のデータは消さない
-- 完了前に必ず通す: `npm run lint`、`npm run typecheck`、`npm test`、`npm run build`
+- 一番上で `docker compose up -d --wait` / `docker compose down`: 開発用データベース
+- `backend` と `frontend` のそれぞれで `npm run dev`: 起動。両方必要で、開くのは http://localhost:5173
+- `backend` で `npm run db:migrate`: 作成済みのマイグレーションを開発用データベースに反映
+- `backend` の `npm test`: データベースの起動が必要。`raisechat_test` を使い、開発用のデータは消さない
+- 完了前に必ず、`backend` と `frontend` の両方で通す: `npm run lint`、`npm run typecheck`、`npm test`、`npm run build`
 
 ## ブランチ運用
 
@@ -37,13 +41,16 @@
 
 ## コードの決まり
 
-- APIは `apiHandler()` で包み、入力は `readJson()`、ログインは `requireSession()` で確認する。画面では `requireUser()` を使う
+- ログインは `SessionGuard` が全APIで確認する。ログインなしで使わせるAPIだけに `@Public()` を付ける
+- APIの入力は `@Body(new ZodPipe(schema))`、本人は `@CurrentUser()` で受け取る
+- ログインが必要な画面は、`router.tsx` の `RequireAuth` の中に置く。画面からの通信は `src/api/client.ts` の `request()` を使う
+- 入力ルールとAPIの型は、backendとfrontendの両方にある。片方を変えたら、もう片方も変える
 - 表を追加したら、マイグレーションでRLSを有効にする
 - APIの処理順: ログイン確認 → 入力の検証(Zod) → 権限確認 → 処理 → 配信 → 返事
-- 権限の確認は `src/server/permissions.ts` にまとめる。画面でボタンを隠すだけで済ませない
+- 権限の確認は `backend/src/permissions/` にまとめる(フェーズ3で作る)。画面でボタンを隠すだけで済ませない
 - 書き込みはHTTPのAPIだけで受ける。Socket.IOはサーバーからの配信専用で、DBへの保存後に送る
-- APIからの配信は `getIo()`、DBは `getDb()` を使う
-- エラーは `{ error: { code, message } }` の形で返し、内部の詳細はサーバーのログだけに出す
-- 秘密の値は `.env` に置き、コード、ログ、ドキュメントに書かない。項目を増やしたら `.env.example` と `src/lib/env.ts` も直す
+- APIからの配信は `RealtimeGateway`、DBは `PrismaService` を、コンストラクターで受け取って使う
+- エラーは `ApiError` を投げ、`{ error: { code, message } }` の形で返す。内部の詳細はサーバーのログだけに出す
+- 秘密の値は `.env` に置き、コード、ログ、ドキュメントに書かない。項目を増やしたら `.env.example` と `backend/src/common/env.ts` も直す
 - ライブラリを追加、更新したら、README.md の「使用技術」の版も直す
-- TypeScript、ESLint、Prismaは版を固定している。理由は docs/03-architecture.md
+- TypeScript、Prismaは版を固定している。理由は docs/03-architecture.md

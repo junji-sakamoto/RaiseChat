@@ -1,0 +1,63 @@
+import type { AddressInfo } from "node:net";
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import { Test } from "@nestjs/testing";
+import request from "supertest";
+import { AppModule } from "../../src/app.module.js";
+import {
+  loginById,
+  loginByIdAndIp,
+  registerByIp,
+} from "../../src/auth/rate-limit.js";
+import { configureApp } from "../../src/common/configure-app.js";
+import { PrismaService } from "../../src/prisma/prisma.service.js";
+
+/** 本番と同じ組み立てでアプリを起動する。ポートは空いている番号を使う */
+export async function startTestApp() {
+  const module = await Test.createTestingModule({
+    imports: [AppModule],
+  }).compile();
+  const app = module.createNestApplication<NestExpressApplication>({
+    bodyParser: false,
+  });
+  configureApp(app);
+  await app.listen(0, "127.0.0.1");
+  const { port } = app.getHttpServer().address() as AddressInfo;
+  const url = `http://127.0.0.1:${port}`;
+  const db = app.get(PrismaService);
+
+  return {
+    app,
+    db,
+    url,
+    async reset() {
+      await db.user.deleteMany();
+      [loginById, loginByIdAndIp, registerByIp].forEach((l) => l.clear());
+    },
+    get(path: string, cookie?: string) {
+      const test = request(url).get(path);
+      return cookie ? test.set("Cookie", cookie) : test;
+    },
+    post(
+      path: string,
+      options: { body?: unknown; cookie?: string; origin?: string | null } = {},
+    ) {
+      const { body, cookie, origin = url } = options;
+      const test = request(url).post(path);
+      if (origin) test.set("Origin", origin);
+      if (cookie) test.set("Cookie", cookie);
+      return body === undefined ? test : test.send(body as object);
+    },
+  };
+}
+
+export type TestApp = Awaited<ReturnType<typeof startTestApp>>;
+
+/** Set-Cookieの行を取り出す */
+export function setCookie(response: request.Response): string {
+  return response.get("Set-Cookie")?.[0] ?? "";
+}
+
+/** Set-Cookieから、次の送信に付ける「名前=値」を取り出す */
+export function cookieFrom(response: request.Response): string {
+  return setCookie(response).split(";")[0];
+}

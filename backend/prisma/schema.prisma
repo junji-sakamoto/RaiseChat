@@ -1,0 +1,39 @@
+// データベースの表の定義。設計は docs/04-database.md を参照。
+// 表を追加したら、マイグレーションでRLSも有効にする(docs/04-database.md)
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  // ESM(package.json の "type": "module")に合わせ、importの末尾を .js にする
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  /// ログインとメンションに使うID。変更できない
+  loginId      String    @unique
+  passwordHash String
+  displayName  String
+  avatarKey    String?
+  statusEmoji  String?
+  statusText   String?
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  sessions     Session[]
+}
+
+model Session {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  /// Cookieに入れた文字列のSHA-256。元の文字列は保存しない
+  tokenHash String   @unique
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([userId])
+}

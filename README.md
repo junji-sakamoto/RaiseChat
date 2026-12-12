@@ -18,9 +18,20 @@ Slack風のチームチャットアプリです。ワークスペースの中に
 
 ボイスチャンネルは対象外です。
 
+## 構成
+
+フロントエンド、バックエンド、データベースの3つに分かれています。
+
+| フォルダ、ファイル | 役割 | ポート |
+|---|---|---|
+| `frontend/` | 画面(React + Vite) | 5173 |
+| `backend/` | APIとリアルタイム配信(NestJS) | 3000 |
+| `docker-compose.yml` | データベース(PostgreSQL) | 5432 |
+| `docs/` | 設計書 | |
+
 ## 使用技術
 
-言語はTypeScriptで統一しています。バージョンは2026年12月12日時点で実際に使っているものです。ライブラリの正確な版は `package.json` と `package-lock.json` で固定しています。
+言語はTypeScriptで統一しています。バージョンは2026年12月12日時点で実際に使っているものです。ライブラリの正確な版は、`frontend` と `backend` それぞれの `package.json` と `package-lock.json` で固定しています。
 
 ### 実行環境
 
@@ -32,31 +43,40 @@ Slack風のチームチャットアプリです。ワークスペースの中に
 | Docker | 29.9.3 | 開発用データベースの実行 |
 | Docker Compose | 5.7.1 | 開発用データベースの起動設定 |
 
-### アプリで使うライブラリ
+### フロントエンド(画面)
 
 | 技術 | パッケージ | バージョン | 用途 |
 |---|---|---|---|
-| Next.js | `next`、`@next/env` | 16.5.1 | 画面とAPI、環境変数の読み込み |
 | React | `react`、`react-dom` | 19.3.1 | 画面の部品 |
-| Socket.IO | `socket.io`、`socket.io-client` | 4.8.4 | リアルタイム通信 |
+| React Router | `react-router` | 8.5.4 | URLと画面の対応 |
+| Zod | `zod` | 4.6.7 | 入力の検証 |
+| Vite | `vite`、`@vitejs/plugin-react` | 8.4.2、6.3.1 | 開発用の起動とビルド |
+| Tailwind CSS | `tailwindcss`、`@tailwindcss/vite` | 4.3.5 | 見た目の指定 |
+| Testing Library | `@testing-library/react`、`dom`、`user-event`、`jest-dom` | 16.3.3、10.4.2、14.6.15、8.0.0 | 画面のテスト |
+| jsdom | `jsdom` | 31.2.0 | テスト用の仮のブラウザ |
+
+### バックエンド(APIと配信)
+
+| 技術 | パッケージ | バージョン | 用途 |
+|---|---|---|---|
+| NestJS | `@nestjs/common`、`core`、`platform-express`、`platform-socket.io`、`websockets` | 12.6.3 | APIと配信の土台 |
+| NestJSの画面配信 | `@nestjs/serve-static` | 12.1.1 | 公開時に画面も配る |
+| NestJSが使う部品 | `reflect-metadata`、`rxjs` | 0.2.2、7.8.2 | NestJSの動作に必要 |
+| Socket.IO | `socket.io`、`socket.io-client`(テスト用) | 4.8.4 | リアルタイム通信 |
 | Prisma | `prisma`、`@prisma/client`、`@prisma/adapter-pg` | 7.10.1 | データベースの操作 |
 | Zod | `zod` | 4.6.7 | 入力の検証 |
 | bcryptjs | `bcryptjs` | 3.0.3 | パスワードのハッシュ化 |
-| tsx | `tsx` | 4.23.15 | TypeScriptで書いたサーバーの起動 |
 | cross-env | `cross-env` | 10.1.0 | 本番モードの指定 |
+| NestJSの開発用の道具 | `@nestjs/cli`、`schematics`、`testing` | 12.0.15、12.0.17、12.6.3 | 起動、ビルド、テスト |
+| supertest | `supertest` | 7.3.2 | APIのテスト |
 
-### 開発で使うライブラリ
+### 両方で使う開発用のライブラリ
 
 | 技術 | パッケージ | バージョン | 用途 |
 |---|---|---|---|
 | TypeScript | `typescript` | 6.0.3 | 言語、型の確認 |
-| Tailwind CSS | `tailwindcss`、`@tailwindcss/turbopack` | 4.3.5 | 見た目の指定 |
 | Vitest | `vitest` | 5.1.2 | 自動テスト |
-| ESLint | `eslint` | 9.39.5 | 書き方の確認 |
-| ESLintのNext.js用設定 | `eslint-config-next` | 16.5.1 | 書き方の確認 |
-| Node.jsの型情報 | `@types/node` | 26.6.12 | 型の確認 |
-| Reactの型情報 | `@types/react` | 19.3.3 | 型の確認 |
-| React DOMの型情報 | `@types/react-dom` | 19.3.0 | 型の確認 |
+| Oxlint | `oxlint`、`oxlint-tsgolint` | 1.97.0、7.0.2009 | 書き方の確認 |
 
 ### 導入予定
 
@@ -81,30 +101,50 @@ Slack風のチームチャットアプリです。ワークスペースの中に
 
 ### 初回の準備
 
+`.env.example` をコピーして、同じ場所に `.env` という名前のファイルを作ります。中身はそのままで動きます。
+
+次に、ライブラリを入れ、データベースの表を作ります。
+
 ```bash
+docker compose up -d --wait
+cd backend
+npm install
+npm run db:migrate
+cd ../frontend
 npm install
 ```
 
-`.env.example` をコピーして、`.env` という名前のファイルを作ります。中身はそのままで動きます。
-
 ### 起動
 
+ターミナルを2つ使います。
+
 ```bash
-npm run db:up      # データベースを起動
-npm run db:migrate # データベースの表を最新にする
-npm run dev        # アプリを起動
+# 1つ目: データベースとバックエンド
+docker compose up -d --wait
+cd backend
+npm run dev
 ```
 
-http://localhost:3000 を開きます。アプリは `Ctrl + C` で、データベースは `npm run db:down` で止まります。データベースの中身は、止めても残ります。
+```bash
+# 2つ目: フロントエンド
+cd frontend
+npm run dev
+```
+
+http://localhost:5173 を開きます。フロントエンドとバックエンドは、それぞれのターミナルで `Ctrl + C` を押すと止まります。データベースは `docker compose down` で止まり、中身は残ります。
 
 ### その他のコマンド
+
+`frontend` と `backend` の、それぞれのフォルダで実行します。
 
 | コマンド | 内容 |
 |---|---|
 | `npm run lint` | 書き方の問題を調べる |
 | `npm run typecheck` | 型の間違いを調べる |
-| `npm test` | 自動テスト(データベースの起動が必要。開発用のデータは消えない) |
-| `npm run build` → `npm start` | 公開時と同じ本番モードで起動 |
+| `npm test` | 自動テスト(バックエンドはデータベースの起動が必要。開発用のデータは消えない) |
+| `npm run build` | 公開用に変換する |
+
+両方をビルドした後、`backend` で `npm start` を実行すると、公開時と同じ形で動きます。このときは http://localhost:3000 を開きます。
 
 ## ドキュメント
 
