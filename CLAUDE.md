@@ -17,7 +17,8 @@
 
 - `npm run db:up` / `npm run db:down`: 開発用データベース(Docker)
 - `npm run dev`: 起動。`next dev` を直接使うとSocket.IOが動かない
-- `npm run db:migrate`: 表の変更を反映
+- `npm run db:migrate`: 作成済みのマイグレーションを開発用データベースに反映
+- `npm test`: データベースの起動が必要。`raisechat_test` を使い、開発用のデータは消さない
 - 完了前に必ず通す: `npm run lint`、`npm run typecheck`、`npm test`、`npm run build`
 
 ## ブランチ運用
@@ -28,8 +29,16 @@
 4. GitHub Actionsの自動チェックとClaudeのレビューの結果を確認し、必要な指摘を直す。仕組みは docs/07-ci.md
 5. マージは利用者が行う
 
+## テスト
+
+- 時期と対象は docs/08-quality.md。機能を1つ作るたびにテストも書く
+- ログイン、権限、未読の計算、入力の検証は必ずテストする。権限は「断られること」を確かめる
+- 見た目は自動テストにせず、画面で確認する
+
 ## コードの決まり
 
+- APIは `apiHandler()` で包み、入力は `readJson()`、ログインは `requireSession()` で確認する。画面では `requireUser()` を使う
+- 表を追加したら、マイグレーションでRLSを有効にする
 - APIの処理順: ログイン確認 → 入力の検証(Zod) → 権限確認 → 処理 → 配信 → 返事
 - 権限の確認は `src/server/permissions.ts` にまとめる。画面でボタンを隠すだけで済ませない
 - 書き込みはHTTPのAPIだけで受ける。Socket.IOはサーバーからの配信専用で、DBへの保存後に送る

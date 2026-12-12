@@ -4,7 +4,7 @@
 
 Slack風のチームチャットアプリです。ワークスペースの中にチャンネルを作り、メンバー同士でリアルタイムに会話できます。スクールの課題として制作しています。
 
-> **現在の状況**: 開発の土台ができた段階です。チャット機能はこれから実装します。進捗は [docs/06-tasks.md](docs/06-tasks.md) を参照してください。
+> **現在の状況**: 新規登録、ログイン、ログアウトができます。チャット機能はこれから実装します。進捗は [docs/06-tasks.md](docs/06-tasks.md) を参照してください。
 
 ## 作成する機能
 
@@ -41,6 +41,7 @@ Slack風のチームチャットアプリです。ワークスペースの中に
 | Socket.IO | `socket.io`、`socket.io-client` | 4.8.4 | リアルタイム通信 |
 | Prisma | `prisma`、`@prisma/client`、`@prisma/adapter-pg` | 7.10.1 | データベースの操作 |
 | Zod | `zod` | 4.6.7 | 入力の検証 |
+| bcryptjs | `bcryptjs` | 3.0.3 | パスワードのハッシュ化 |
 | tsx | `tsx` | 4.23.15 | TypeScriptで書いたサーバーの起動 |
 | cross-env | `cross-env` | 10.1.0 | 本番モードの指定 |
 
@@ -63,12 +64,11 @@ Slack風のチームチャットアプリです。ワークスペースの中に
 
 | 技術 | 用途 | 時期 |
 |---|---|---|
-| bcryptjs | パスワードのハッシュ化 | フェーズ2 |
 | Render | アプリの公開先 | フェーズ2 |
 | Supabase | 公開時のデータベースとファイル保存 | フェーズ2 |
 | TanStack Query | 画面側のデータ管理 | フェーズ3 |
 | react-markdown、remark-gfm | Markdownの表示 | フェーズ4 |
-| Playwright | 画面操作の自動テスト | フェーズ9 |
+| Playwright | 画面操作の自動テスト | フェーズ4 |
 
 技術を選んだ理由は [docs/03-architecture.md](docs/03-architecture.md) にまとめています。
 
@@ -90,8 +90,9 @@ npm install
 ### 起動
 
 ```bash
-npm run db:up   # データベースを起動
-npm run dev     # アプリを起動
+npm run db:up      # データベースを起動
+npm run db:migrate # データベースの表を最新にする
+npm run dev        # アプリを起動
 ```
 
 http://localhost:3000 を開きます。アプリは `Ctrl + C` で、データベースは `npm run db:down` で止まります。データベースの中身は、止めても残ります。
@@ -102,7 +103,7 @@ http://localhost:3000 を開きます。アプリは `Ctrl + C` で、データ�
 |---|---|
 | `npm run lint` | 書き方の問題を調べる |
 | `npm run typecheck` | 型の間違いを調べる |
-| `npm test` | 自動テスト |
+| `npm test` | 自動テスト(データベースの起動が必要。開発用のデータは消えない) |
 | `npm run build` → `npm start` | 公開時と同じ本番モードで起動 |
 
 ## ドキュメント
@@ -116,3 +117,5 @@ http://localhost:3000 を開きます。アプリは `Ctrl + C` で、データ�
 | [05-api.md](docs/05-api.md) | API設計: 画面とサーバーが何をやり取りするか |
 | [06-tasks.md](docs/06-tasks.md) | 作業一覧と進捗 |
 | [07-ci.md](docs/07-ci.md) | 自動チェックとClaudeの自動レビュー |
+| [08-quality.md](docs/08-quality.md) | テストと品質チェックの時期 |
+| [09-deploy.md](docs/09-deploy.md) | 公開の手順 |

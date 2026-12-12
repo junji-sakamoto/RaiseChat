@@ -1,10 +1,6 @@
-export default function HomePage() {
-  return (
-    <main className="mx-auto max-w-2xl px-6 py-16">
-      <h1 className="text-3xl font-bold">RaiseChat</h1>
-      <p className="mt-4 text-slate-600">
-        Slack風のチームチャットアプリです。現在、開発の土台を作っています。
-      </p>
-    </main>
-  );
+import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/server/auth/current-user";
+
+export default async function HomePage() {
+  redirect((await getCurrentUser()) ? "/workspaces" : "/login");
 }
