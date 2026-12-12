@@ -24,6 +24,9 @@ services:
         value: 0.0.0.0
       - key: PORT
         value: 10000
+      # Supabaseの証明書。秘密ではないためリポジトリに置く
+      - key: DATABASE_CA_FILE
+        value: certs/supabase-ca.crt
       # 値はRenderの画面で入力する。ここには書かない
       - key: DATABASE_URL
         sync: false
