@@ -29,3 +29,6 @@ playwright-report/
 .DS_Store
 Thumbs.db
 .claude/settings.local.json
+
+# GitHub Actionsが作る一時ファイル
+.claude-review/

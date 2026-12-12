@@ -1,5 +1,7 @@
 # RaiseChat
 
+[![CI](https://github.com/junji-sakamoto/RaiseChat/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/junji-sakamoto/RaiseChat/actions/workflows/ci.yml)
+
 Slack風のチームチャットアプリです。ワークスペースの中にチャンネルを作り、メンバー同士でリアルタイムに会話できます。スクールの課題として制作しています。
 
 > **現在の状況**: 開発の土台ができた段階です。チャット機能はこれから実装します。進捗は [docs/06-tasks.md](docs/06-tasks.md) を参照してください。
@@ -113,3 +115,4 @@ http://localhost:3000 を開きます。アプリは `Ctrl + C` で、データ�
 | [04-database.md](docs/04-database.md) | データベース設計: 何を保存するか |
 | [05-api.md](docs/05-api.md) | API設計: 画面とサーバーが何をやり取りするか |
 | [06-tasks.md](docs/06-tasks.md) | 作業一覧と進捗 |
+| [07-ci.md](docs/07-ci.md) | 自動チェックとClaudeの自動レビュー |
