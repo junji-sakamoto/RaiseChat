@@ -1,0 +1,99 @@
+# API設計
+
+## 1. 共通の決まり
+
+- データはJSONでやり取りする。ファイルのアップロードだけは `multipart/form-data` を使う
+- 新規登録とログイン以外は、ログインが必要
+- HTTPメソッドの意味: `GET` 取得、`POST` 作成や実行、`PATCH` 一部変更、`PUT` 設定、`DELETE` 削除
+
+エラーは次の形で返す。
+
+```json
+{ "error": { "code": "FORBIDDEN", "message": "この操作を行う権限がありません" } }
+```
+
+| 番号 | 意味 |
+|---|---|
+| 400 | 入力内容の間違い |
+| 401 | ログインしていない |
+| 403 | 権限がない |
+| 404 | 存在しない。存在を知らせたくない場合(未参加のプライベートチャンネルなど)も含む |
+| 409 | 重複している |
+| 413 | ファイルが大きすぎる |
+| 429 | 試行回数が多すぎる |
+
+## 2. API一覧
+
+「要件」は [要件定義](01-requirements.md) の番号。
+
+### 認証・ユーザー
+
+| メソッド | URL | 内容 | 使える人 | 要件 |
+|---|---|---|---|---|
+| POST | `/api/auth/register` | 新規登録 | 誰でも | A-1 |
+| POST | `/api/auth/login` | ログイン | 誰でも | A-2 |
+| POST | `/api/auth/logout` | ログアウト | 本人 | A-3 |
+| GET | `/api/me` | 自分の情報 | 本人 | A-4 |
+| PATCH | `/api/me` | 表示名、ステータスの変更 | 本人 | A-4 |
+| PUT | `/api/me/avatar` | アバターの変更 | 本人 | A-4 |
+| GET | `/api/users/:userId/avatar` | アバター画像 | 同じワークスペースの人 | A-4 |
+
+### ワークスペース
+
+| メソッド | URL | 内容 | 使える人 | 要件 |
+|---|---|---|---|---|
+| GET | `/api/workspaces` | 所属先の一覧 | ログイン中の人 | W-1 |
+| POST | `/api/workspaces` | 作成 | ログイン中の人 | W-1 |
+| GET | `/api/workspaces/:workspaceId/members` | メンバー一覧 | メンバー | O-1 |
+| POST | `/api/workspaces/:workspaceId/members` | 招待 | オーナー | O-1 |
+| DELETE | `/api/workspaces/:workspaceId/members/:userId` | キック | オーナー | O-2 |
+
+### チャンネル、DM
+
+| メソッド | URL | 内容 | 使える人 | 要件 |
+|---|---|---|---|---|
+| GET | `/api/workspaces/:workspaceId/channels` | 参加中のチャンネルとDM、未読とメンションの件数 | メンバー | N-1、N-2 |
+| GET | `/api/workspaces/:workspaceId/channels/browse` | パブリックチャンネルの一覧 | メンバー | W-2 |
+| POST | `/api/workspaces/:workspaceId/channels` | 作成 | オーナー | O-3 |
+| DELETE | `/api/channels/:channelId` | 削除 | オーナー | O-3 |
+| POST | `/api/channels/:channelId/join` | パブリックチャンネルに参加 | メンバー | W-2 |
+| GET | `/api/channels/:channelId/members` | 参加者一覧 | 参加者 | M-8 |
+| POST | `/api/channels/:channelId/members` | プライベートチャンネルへの招待 | オーナー | W-3 |
+| POST | `/api/workspaces/:workspaceId/dms` | DMを開く。なければ作る | メンバー | M-2 |
+| POST | `/api/channels/:channelId/read` | 既読にする | 参加者 | N-1、N-2 |
+
+### メッセージ
+
+| メソッド | URL | 内容 | 使える人 | 要件 |
+|---|---|---|---|---|
+| GET | `/api/channels/:channelId/messages` | 会話の取得。新しい順に50件ずつ | 参加者 | M-1 |
+| POST | `/api/channels/:channelId/messages` | 送信。`parentId` を付けるとスレッドの返信 | 参加者 | M-1、M-4 |
+| PATCH | `/api/messages/:messageId` | 編集 | 投稿者 | M-3 |
+| DELETE | `/api/messages/:messageId` | 削除 | 投稿者 | M-3 |
+| GET | `/api/messages/:messageId/replies` | スレッドの取得 | 参加者 | M-4 |
+| PUT | `/api/messages/:messageId/reactions/:emoji` | リアクションを付ける | 参加者 | M-7 |
+| DELETE | `/api/messages/:messageId/reactions/:emoji` | リアクションを外す | 参加者 | M-7 |
+| POST | `/api/channels/:channelId/attachments` | ファイルのアップロード | 参加者 | M-6 |
+| GET | `/api/attachments/:attachmentId` | ファイルの表示 | 参加者 | M-6 |
+| GET | `/api/workspaces/:workspaceId/search?q=` | 検索 | メンバー | M-9 |
+
+添付つきの送信は2段階で行う。先にファイルをアップロードしてIDを受け取り、送信時に `attachmentIds` として渡す。送信前のファイルは、アップロードした本人だけが開ける。
+
+## 3. Socket.IOのイベント
+
+すべてサーバーからブラウザへの一方向。接続時はCookieでログインを確認する。
+
+| イベント | 届く部屋 | きっかけ |
+|---|---|---|
+| `message:created` | channel | 投稿、返信 |
+| `message:updated` | channel | 編集 |
+| `message:deleted` | channel | 削除 |
+| `reaction:updated` | channel | リアクションの追加、取り消し |
+| `mention:created` | user | 自分へのメンション |
+| `channel:created` | workspace | パブリックチャンネルの作成 |
+| `channel:joined` | user | 自分が参加、招待された。新しいDMが始まった |
+| `channel:deleted` | パブリックは workspace、プライベートは channel | チャンネルの削除 |
+| `workspace:joined` | user | 自分が招待された |
+| `workspace:removed` | user | 自分がキックされた |
+| `workspace:members-changed` | workspace | メンバーの増減 |
+| `user:updated` | workspace | プロフィールの変更 |
