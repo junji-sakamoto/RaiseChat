@@ -6,6 +6,7 @@ import { fakeSocket } from "../test/fake-socket";
 import { me, open } from "../test/open";
 
 const sato = { id: "2", loginId: "sato", displayName: "佐藤" };
+const suzuki = { id: "3", loginId: "suzuki", displayName: "鈴木" };
 
 /** 古い順。仮のバックエンドの中身 */
 let stored: Message[];
@@ -26,6 +27,8 @@ function message(number: number, values: Partial<Message> = {}): Message {
     parentId: null,
     replyCount: 0,
     revision: 0,
+    reactions: [],
+    mentions: [],
     ...values,
   };
 }
@@ -64,7 +67,7 @@ function reply(
       { id: "g", name: "general", type: "PUBLIC", isDefault: true },
     ]);
   }
-  if (url.endsWith("/members")) return Response.json([me]);
+  if (url.endsWith("/members")) return Response.json([me, sato, suzuki]);
   if (failing) throw new TypeError("通信の失敗");
   if (method === "GET") {
     const before = new URL(url, "http://localhost").searchParams.get("before");
@@ -79,6 +82,13 @@ function reply(
       parent: parent && counted(parent),
     });
     return delay ? delay.then(() => response) : response;
+  }
+  const reaction = /^(.+)\/reactions\/(.+)$/.exec(url);
+  if (reaction) {
+    const emoji = decodeURIComponent(reaction[2]);
+    return change(reaction[1], {
+      reactions: method === "PUT" ? [{ emoji, users: [me] }] : [],
+    });
   }
   if (method === "DELETE") {
     return change(url, { body: "", isDeleted: true });
@@ -341,6 +351,129 @@ it("スレッドを読み込んでいる間に届いた返信も、消えない"
   finish();
   expect(await threadPanel().findByText("途中で届いた")).toBeVisible();
   expect(threadPanel().getByText("本文2")).toBeVisible();
+});
+
+it("リアクションを選んで付け、押すと外れる。相手の分も反映される", async () => {
+  stored = [message(1)];
+  start();
+  await screen.findByText("本文1");
+  await userEvent.click(button("リアクション"));
+  await userEvent.click(button("いいね"));
+  const mine = await screen.findByRole("button", { name: "👍 1" });
+  expect(mine).toHaveAttribute("aria-pressed", "true");
+  expect(screen.queryByRole("dialog")).toBeNull();
+
+  const both = [{ emoji: "👍", users: [me, sato] }];
+  await receive("updated", message(1, { reactions: both, revision: 5 }));
+  expect(button("👍 2")).toHaveAttribute("title", "田中、佐藤");
+  const theirs = [{ emoji: "👍", users: [sato] }];
+  await receive("updated", message(1, { reactions: theirs, revision: 6 }));
+  expect(button("👍 1")).toHaveAttribute("aria-pressed", "false");
+  // 遅れて届いた古い番号のものでは、戻らない
+  await receive("updated", message(1, { reactions: both, revision: 5 }));
+  expect(button("👍 1")).toBeVisible();
+
+  stored[0] = message(1, { reactions: theirs, revision: 6 });
+  await userEvent.click(button("👍 1"));
+  await waitFor(() =>
+    expect(button("👍 1")).toHaveAttribute("aria-pressed", "true"),
+  );
+  await userEvent.click(button("👍 1"));
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: /👍/ })).toBeNull(),
+  );
+});
+
+it("リアクションに失敗したら、理由を表示する", async () => {
+  stored = [message(1, { reactions: [{ emoji: "👍", users: [sato] }] })];
+  start();
+  await screen.findByText("本文1");
+  failing = true;
+  await userEvent.click(button("👍 1"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("通信できません");
+});
+
+/** 候補。ワークスペースの切り替えにも option があるため、名前で絞る */
+const listbox = () => screen.queryByRole("listbox", { name: "メンションの候補" });
+const options = () => {
+  const list = listbox();
+  if (!list) return [];
+  return within(list)
+    .getAllByRole("option")
+    .map(({ textContent }) => textContent);
+};
+const selected = () =>
+  within(listbox()!).getByRole("option", { selected: true });
+
+it("@ を入力すると候補が出て、キーで選べる。候補が出ている間は送信しない", async () => {
+  start();
+  const input = await composer();
+  await screen.findByText(/参加者 3人/);
+  await userEvent.type(input, "確認です@");
+  expect(options()).toEqual(["佐藤@sato", "鈴木@suzuki"]);
+  await userEvent.keyboard("{ArrowDown}");
+  expect(selected()).toHaveTextContent("鈴木");
+  expect(input).toHaveAttribute("aria-activedescendant", selected().id);
+  await userEvent.keyboard("{Enter}");
+  expect(input).toHaveValue("確認です@suzuki ");
+  expect(stored).toHaveLength(0);
+  expect(options()).toEqual([]);
+
+  // 表示名でも探せて、マウスでも選べる
+  await userEvent.type(input, "と @佐");
+  expect(options()).toEqual(["佐藤@sato"]);
+  await userEvent.click(selected());
+  expect(input).toHaveValue("確認です@suzuki と @sato ");
+  expect(input).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  await waitFor(() => expect(stored).toHaveLength(1));
+  expect(stored[0].body).toBe("確認です@suzuki と @sato ");
+});
+
+it("候補は、Escや合う人がいないときに閉じ、メールアドレスでは出ない", async () => {
+  stored = [message(1)];
+  start();
+  await screen.findByText(/参加者 3人/);
+  await userEvent.click(button("編集"));
+  const input = screen.getByLabelText("メッセージを編集");
+  await userEvent.type(input, " a@");
+  expect(options()).toEqual([]);
+  await userEvent.type(input, " @s");
+  expect(options()).toHaveLength(2);
+  // 1回目のEscは候補だけを閉じ、編集は続ける
+  await userEvent.keyboard("{Escape}");
+  expect(options()).toEqual([]);
+  expect(input).toBeInTheDocument();
+  await userEvent.type(input, "x");
+  expect(options()).toEqual([]);
+  await userEvent.keyboard("{Backspace}");
+  expect(options()).toHaveLength(2);
+  fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+  expect(input).toHaveValue("本文1 a@ @s");
+  await userEvent.keyboard("{Escape}{Escape}");
+  expect(input).not.toBeInTheDocument();
+});
+
+it("宛先だけを表示名に変え、コードとリンクの中は変えない", async () => {
+  stored = [
+    message(1, {
+      body: "@sato **@tanaka**さん @nobody `@sato` [@sato](https://example.com)",
+      mentions: [me, { ...sato, displayName: "<b>佐藤</b>" }],
+    }),
+  ];
+  start();
+  await waitFor(() =>
+    expect(bodies()).toEqual(["@<b>佐藤</b> @田中さん @nobody @sato @sato"]),
+  );
+  const mentions = [...document.querySelectorAll(".mention")];
+  expect(mentions.map(({ textContent }) => textContent)).toEqual([
+    "@<b>佐藤</b>",
+    "@田中",
+  ]);
+  expect(mentions.map((e) => e.classList.contains("mention-me"))).toEqual([
+    false,
+    true,
+  ]);
 });
 
 it("Markdownを表示し、HTMLや危険なリンクは動かさない", async () => {

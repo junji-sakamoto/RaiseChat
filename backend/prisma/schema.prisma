@@ -28,6 +28,8 @@ model User {
   workspaceMembers WorkspaceMember[]
   channelMembers   ChannelMember[]
   messages         Message[]
+  reactions        Reaction[]
+  mentions         Mention[]
 }
 
 model Session {
@@ -107,24 +109,51 @@ model ChannelMember {
 
 /// メッセージ。削除しても行は残し、本文を空にして印を付ける
 model Message {
-  id        String    @id @default(uuid(7)) @db.Uuid
-  channelId String    @db.Uuid
-  channel   Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  authorId  String    @db.Uuid
-  author    User      @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  id        String     @id @default(uuid(7)) @db.Uuid
+  channelId String     @db.Uuid
+  channel   Channel    @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  authorId  String     @db.Uuid
+  author    User       @relation(fields: [authorId], references: [id], onDelete: Restrict)
   /// スレッドの元のメッセージ。空なら通常の投稿
-  parentId  String?   @db.Uuid
-  parent    Message?  @relation("Thread", fields: [parentId], references: [id], onDelete: Cascade)
-  replies   Message[] @relation("Thread")
+  parentId  String?    @db.Uuid
+  parent    Message?   @relation("Thread", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   Message[]  @relation("Thread")
   /// 本文(Markdown)
   body      String
-  /// 変更番号。編集、削除、返信の増減のたびに1増やす。画面は、番号の大きいほうを新しいとみなす
-  revision  Int       @default(0)
-  createdAt DateTime  @default(now()) @db.Timestamptz(3)
-  editedAt  DateTime? @db.Timestamptz(3)
-  deletedAt DateTime? @db.Timestamptz(3)
+  /// 変更番号。編集、削除、リアクション、返信の増減のたびに1増やす。画面は、番号の大きいほうを新しいとみなす
+  revision  Int        @default(0)
+  createdAt DateTime   @default(now()) @db.Timestamptz(3)
+  editedAt  DateTime?  @db.Timestamptz(3)
+  deletedAt DateTime?  @db.Timestamptz(3)
+  reactions Reaction[]
+  mentions  Mention[]
 
   @@index([channelId, createdAt])
   @@index([parentId, createdAt])
   @@index([authorId])
+}
+
+/// リアクション。同じ絵文字は1人1回
+model Reaction {
+  messageId String   @db.Uuid
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emoji     String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([messageId, userId, emoji])
+  @@index([userId])
+}
+
+/// メンション。本文に書かれた相手のうち、チャンネルの参加者だけを入れる
+model Mention {
+  messageId String   @db.Uuid
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([messageId, userId])
+  @@index([userId])
 }

@@ -43,6 +43,9 @@ export const threadQuery = (workspaceId: string, parentId: string) =>
     ...paging,
   });
 
+const reactionUrl = (messageId: string, emoji: string) =>
+  `/api/messages/${messageId}/reactions/${encodeURIComponent(emoji)}`;
+
 export const messagesApi = {
   /** parentId を渡すと、そのメッセージへの返信になる */
   create: (channelId: string, body: { body: string; parentId?: string }) =>
@@ -57,6 +60,10 @@ export const messagesApi = {
     }),
   delete: (messageId: string) =>
     request<Message>(`/api/messages/${messageId}`, { method: "DELETE" }),
+  react: (messageId: string, emoji: string) =>
+    request<Message>(reactionUrl(messageId, emoji), { method: "PUT" }),
+  unreact: (messageId: string, emoji: string) =>
+    request<Message>(reactionUrl(messageId, emoji), { method: "DELETE" }),
 };
 
 /** 新しい順。同じ時刻ならIDで比べる(バックエンドの並び順と同じ) */

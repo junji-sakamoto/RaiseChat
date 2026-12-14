@@ -1,6 +1,11 @@
 import { Injectable } from "@nestjs/common";
 import { ApiError } from "../common/api-error.js";
-import type { Message, MessagePage, ThreadPage } from "../common/api-types.js";
+import type {
+  Message,
+  MessagePage,
+  Reaction,
+  ThreadPage,
+} from "../common/api-types.js";
 import {
   isForeignKeyViolation,
   isRecordNotFound,
@@ -13,6 +18,7 @@ import {
 } from "../permissions/permissions.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { RealtimeGateway } from "../realtime/realtime.gateway.js";
+import { mentionedLoginIds } from "./mentions.js";
 import type {
   CreateMessageInput,
   UpdateMessageInput,
@@ -31,15 +37,36 @@ const columns = {
   parentId: true,
   revision: true,
   _count: { select: { replies: { where: { deletedAt: null } } } },
-} as const;
+  reactions: {
+    orderBy: [{ createdAt: "asc" }, { userId: "asc" }],
+    select: { emoji: true, user: { select: { id: true, displayName: true } } },
+  },
+  mentions: {
+    orderBy: { userId: "asc" },
+    select: { user: { select: { id: true, loginId: true, displayName: true } } },
+  },
+} satisfies Prisma.MessageSelect;
 
 type Row = Prisma.MessageGetPayload<{ select: typeof columns }>;
+
+/** 押された順の行を、絵文字ごとにまとめる */
+function groupReactions(rows: Row["reactions"]): Reaction[] {
+  const groups = new Map<string, Reaction["users"]>();
+  for (const { emoji, user } of rows) {
+    const users = groups.get(emoji);
+    if (users) users.push(user);
+    else groups.set(emoji, [user]);
+  }
+  return [...groups].map(([emoji, users]) => ({ emoji, users }));
+}
 
 const toMessage = ({
   createdAt,
   editedAt,
   deletedAt,
   _count,
+  reactions,
+  mentions,
   ...message
 }: Row): Message => ({
   ...message,
@@ -47,6 +74,8 @@ const toMessage = ({
   editedAt: editedAt?.toISOString() ?? null,
   isDeleted: deletedAt !== null,
   replyCount: _count.replies,
+  reactions: groupReactions(reactions),
+  mentions: mentions.map(({ user }) => user),
 });
 
 /**
@@ -59,6 +88,21 @@ const touchParent = (tx: Prisma.TransactionClient, id: string): Promise<Row> =>
     data: { revision: { increment: 1 } },
     select: columns,
   });
+
+/** 本文に書かれた相手のうち、チャンネルの参加者だけを選ぶ */
+async function findMentioned(
+  tx: Prisma.TransactionClient,
+  channelId: string,
+  body: string,
+): Promise<string[]> {
+  const loginIds = mentionedLoginIds(body);
+  if (loginIds.length === 0) return [];
+  const members = await tx.channelMember.findMany({
+    where: { channelId, user: { loginId: { in: loginIds } } },
+    select: { userId: true },
+  });
+  return members.map(({ userId }) => userId);
+}
 
 @Injectable()
 export class MessagesService {
@@ -140,8 +184,15 @@ export class MessagesService {
     if (parentId) await this.requireThread(channelId, parentId);
     const { row, parent } = await this.prisma
       .$transaction(async (tx) => {
+        const mentioned = await findMentioned(tx, channelId, body);
         const row = await tx.message.create({
-          data: { channelId, authorId: userId, body, parentId },
+          data: {
+            channelId,
+            authorId: userId,
+            body,
+            parentId,
+            mentions: { create: mentioned.map((id) => ({ userId: id })) },
+          },
           select: columns,
         });
         return { row, parent: parentId && (await touchParent(tx, parentId)) };
@@ -165,42 +216,104 @@ export class MessagesService {
     messageId: string,
     { body }: UpdateMessageInput,
   ): Promise<Message> {
-    return this.change(userId, messageId, "message:updated", {
-      body,
-      editedAt: new Date(),
-    });
+    await this.permissions.requireMessageAuthor(userId, messageId);
+    return this.change(
+      messageId,
+      "message:updated",
+      { body, editedAt: new Date() },
+      async (tx, channelId) => {
+        const mentioned = await findMentioned(tx, channelId, body);
+        await tx.mention.deleteMany({
+          where: { messageId, userId: { notIn: mentioned } },
+        });
+        await tx.mention.createMany({
+          data: mentioned.map((id) => ({ messageId, userId: id })),
+          skipDuplicates: true,
+        });
+        return true;
+      },
+    );
   }
 
-  /** 削除。行は残し、本文を消して印を付ける。返信も残す */
+  /** 削除。行は残し、本文を消して印を付ける。返信は残し、リアクションとメンションは消す */
   async delete(userId: string, messageId: string): Promise<Message> {
-    return this.change(userId, messageId, "message:deleted", {
-      body: "",
-      deletedAt: new Date(),
+    await this.permissions.requireMessageAuthor(userId, messageId);
+    return this.change(
+      messageId,
+      "message:deleted",
+      { body: "", deletedAt: new Date() },
+      async (tx) => {
+        await tx.reaction.deleteMany({ where: { messageId } });
+        await tx.mention.deleteMany({ where: { messageId } });
+        return true;
+      },
+    );
+  }
+
+  /** リアクションを付ける。すでに付いていれば何もしない */
+  async react(
+    userId: string,
+    messageId: string,
+    emoji: string,
+  ): Promise<Message> {
+    await this.permissions.requireMessageReader(userId, messageId);
+    return this.change(messageId, "message:updated", {}, async (tx) => {
+      const { count } = await tx.reaction.createMany({
+        data: { messageId, userId, emoji },
+        skipDuplicates: true,
+      });
+      return count > 0;
     });
   }
 
-  /** 自分のメッセージを変え、参加者に知らせる。削除済みのものは変えられない */
-  private async change(
+  /** 自分のリアクションを外す。付いていなければ何もしない */
+  async unreact(
     userId: string,
+    messageId: string,
+    emoji: string,
+  ): Promise<Message> {
+    await this.permissions.requireMessageReader(userId, messageId);
+    return this.change(messageId, "message:updated", {}, async (tx) => {
+      const { count } = await tx.reaction.deleteMany({
+        where: { messageId, userId, emoji },
+      });
+      return count > 0;
+    });
+  }
+
+  /**
+   * メッセージを変え、参加者に知らせる。権限は、呼ぶ前に確かめる。削除済みのものは変えられない。
+   * 先に変更番号を増やして行をロックし、同時の変更を順番待ちにしてから apply を行う。
+   * apply が false を返したら、変化がなかったとして配信しない。
+   */
+  private async change(
     messageId: string,
     event: "message:updated" | "message:deleted",
     data: Prisma.MessageUpdateInput,
+    apply: (
+      tx: Prisma.TransactionClient,
+      channelId: string,
+    ) => Promise<boolean>,
   ): Promise<Message> {
-    await this.permissions.requireMessageAuthor(userId, messageId);
-    const { row, workspaceId, parent } = await this.prisma
+    const { row, workspaceId, parent, changed } = await this.prisma
       .$transaction(async (tx) => {
-        const { channel, ...row } = await tx.message.update({
+        const { channelId, channel } = await tx.message.update({
           // 編集と削除が同時でも、削除したものに本文が戻らないようにする
           where: { id: messageId, deletedAt: null },
           data: { ...data, revision: { increment: 1 } },
-          select: { ...columns, channel: { select: { workspaceId: true } } },
+          select: { channelId: true, channel: { select: { workspaceId: true } } },
+        });
+        const changed = await apply(tx, channelId);
+        const row = await tx.message.findUniqueOrThrow({
+          where: { id: messageId },
+          select: columns,
         });
         // 返信を削除すると、元のメッセージの件数が減る
         const parent =
           row.deletedAt && row.parentId
             ? await touchParent(tx, row.parentId)
             : null;
-        return { row, workspaceId: channel.workspaceId, parent };
+        return { row, workspaceId: channel.workspaceId, parent, changed };
       })
       .catch((error: unknown) => {
         if (!isRecordNotFound(error)) throw error;
@@ -211,6 +324,7 @@ export class MessagesService {
         );
       });
     const message = toMessage(row);
+    if (!changed) return message;
     this.realtime.toChannel(message.channelId, event, { workspaceId, message });
     if (parent) this.notifyParent(workspaceId, parent);
     return message;

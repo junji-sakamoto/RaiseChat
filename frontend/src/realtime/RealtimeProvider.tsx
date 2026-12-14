@@ -68,11 +68,16 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         void queryClient.invalidateQueries({ queryKey });
       }
     });
-    for (const name of ["channel:created", "channel:joined"] as const) {
-      socket.on(name, ({ workspaceId }) =>
-        refreshChannels(queryClient, workspaceId),
-      );
-    }
+    socket.on("channel:created", ({ workspaceId }) =>
+      refreshChannels(queryClient, workspaceId),
+    );
+    socket.on("channel:joined", ({ workspaceId }) => {
+      refreshChannels(queryClient, workspaceId);
+      // 再開したDMでは、開いたままの会話の参加者も変わっている
+      void queryClient.invalidateQueries({
+        queryKey: allChannelMembersKey(workspaceId),
+      });
+    });
     socket.on("channel:members-changed", ({ workspaceId, channelId }) =>
       queryClient.invalidateQueries({
         queryKey: channelMembersQuery(workspaceId, channelId).queryKey,
