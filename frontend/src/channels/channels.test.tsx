@@ -10,20 +10,30 @@ const general: ChannelSummary = {
   name: "general",
   type: "PUBLIC",
   isDefault: true,
+  partner: null,
 };
 const question: ChannelSummary = {
   id: "q",
   name: "質問",
   type: "PUBLIC",
   isDefault: false,
+  partner: null,
 };
 const staff: ChannelSummary = {
   id: "s",
   name: "運営",
   type: "PRIVATE",
   isDefault: false,
+  partner: null,
 };
 const sato = { ...me, id: "2", loginId: "sato", displayName: "佐藤" };
+const dm: ChannelSummary = {
+  id: "d",
+  name: null,
+  type: "DM",
+  isDefault: false,
+  partner: { id: "2", loginId: "sato", displayName: "佐藤", isActive: true },
+};
 
 let isOwner: boolean;
 let channels: ChannelSummary[];
@@ -68,12 +78,16 @@ function reply(url: string, { method, body }: RequestInit): Response {
         { status: 409 },
       );
     }
-    const created = { id: "new", isDefault: false, ...input };
+    const created = { id: "new", isDefault: false, partner: null, ...input };
     channels = [...channels, created];
     return Response.json(created, { status: 201 });
   }
   if (url === "/api/workspaces/a/members") {
     return Response.json([me, sato].map((m) => ({ ...m, isOwner: m === me })));
+  }
+  if (url === "/api/workspaces/a/dms") {
+    channels = [...channels.filter(({ id }) => id !== dm.id), dm];
+    return Response.json(dm);
   }
   if (url.endsWith("/join")) {
     channels = [...channels, question];
@@ -181,4 +195,35 @@ it("招待されると、再読み込みなしで一覧に現れる", async () =
   await waitFor(() =>
     expect(screen.getByRole("link", { name: "🔒 運営" })).toBeInTheDocument(),
   );
+});
+
+it("相手を選んでDMを開く。自分は候補に出ず、チャンネル用のボタンも出ない", async () => {
+  open("/w/a", reply);
+  await heading("# general");
+  await userEvent.click(button("DMを始める"));
+  const dialog = within(screen.getByRole("dialog"));
+  const start = await dialog.findByRole("button", { name: "佐藤とのDMを開く" });
+  expect(dialog.getAllByRole("button", { name: /とのDMを開く/ })).toHaveLength(1);
+  await userEvent.click(start);
+  expect(await heading("佐藤@sato")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "佐藤" })).toBeInTheDocument();
+  expect(screen.getByLabelText("メッセージを入力")).toBeInTheDocument();
+  noButton("削除");
+  expect(screen.queryByText(/参加者/)).not.toBeInTheDocument();
+});
+
+it("DMの相手がキックされると、入力欄の代わりに理由を表示する。再開すると戻る", async () => {
+  channels = [general, dm];
+  open("/w/a/c/d", reply);
+  expect(await screen.findByLabelText("メッセージを入力")).toBeInTheDocument();
+  channels = [general, { ...dm, partner: { ...dm.partner!, isActive: false } }];
+  act(() => fakeSocket.receive("workspace:members-changed", { workspaceId: "a" }));
+  expect(await screen.findByText(/送信できません/)).toBeInTheDocument();
+  expect(screen.queryByLabelText("メッセージを入力")).not.toBeInTheDocument();
+
+  await userEvent.click(button("DMを始める"));
+  await userEvent.click(
+    await screen.findByRole("button", { name: "佐藤とのDMを開く" }),
+  );
+  expect(await screen.findByLabelText("メッセージを入力")).toBeInTheDocument();
 });

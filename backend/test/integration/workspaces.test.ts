@@ -45,6 +45,7 @@ describe("作成と一覧", () => {
         name: "general",
         type: "PUBLIC",
         isDefault: true,
+        partner: null,
       },
     ]);
   });

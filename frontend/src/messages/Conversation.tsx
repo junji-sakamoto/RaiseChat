@@ -22,9 +22,12 @@ const day = new Intl.DateTimeFormat("ja-JP", {
 export function Conversation({
   workspaceId,
   channelId,
+  canSend,
 }: {
   workspaceId: string;
   channelId: string;
+  /** DMの相手がキックされると false。過去の会話だけを読める */
+  canSend: boolean;
 }) {
   const user = useUser();
   const queryClient = useQueryClient();
@@ -118,16 +121,22 @@ export function Conversation({
         )}
       </div>
       <div className="border-t border-slate-200 p-3">
-        <MessageForm
-          label="メッセージを入力"
-          submitLabel="送信"
-          onSubmit={async (body) => {
-            const message = await messagesApi.create(channelId, body);
-            applyMessage(queryClient, workspaceId, message, true);
-            // 過去の分を見ていても、送ったものが見える位置に戻す
-            if (scroller.current) scroller.current.scrollTop = 0;
-          }}
-        />
+        {canSend ? (
+          <MessageForm
+            label="メッセージを入力"
+            submitLabel="送信"
+            onSubmit={async (body) => {
+              const message = await messagesApi.create(channelId, body);
+              applyMessage(queryClient, workspaceId, message, true);
+              // 過去の分を見ていても、送ったものが見える位置に戻す
+              if (scroller.current) scroller.current.scrollTop = 0;
+            }}
+          />
+        ) : (
+          <p className="text-sm text-slate-600">
+            相手がこのワークスペースのメンバーではなくなったため、送信できません。再び招待された後に「DMを始める」から開くと、再開できます。
+          </p>
+        )}
       </div>
     </>
   );

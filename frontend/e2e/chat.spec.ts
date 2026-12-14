@@ -1,0 +1,96 @@
+import { type Browser, expect, type Page, test } from "@playwright/test";
+
+const PASSWORD = "e2e-pass-0001";
+
+/** 実行のたびに違うIDにし、前のデータと重ならないようにする */
+const newId = (name: string) =>
+  `${name}_${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
+
+const button = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true });
+
+async function fillAccount(page: Page, loginId: string) {
+  await page.getByLabel("ユーザーID").fill(loginId);
+  await page.getByLabel("パスワード").fill(PASSWORD);
+}
+
+/** 別の人として、別のブラウザのように新規登録する */
+async function register(browser: Browser, loginId: string): Promise<Page> {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto("/register");
+  await fillAccount(page, loginId);
+  await button(page, "登録する").click();
+  await expect(page).toHaveURL("/workspaces");
+  return page;
+}
+
+async function send(page: Page, body: string) {
+  await page.getByLabel("メッセージを入力").fill(body);
+  await page.keyboard.press("Enter");
+}
+
+const message = (page: Page, body: string) =>
+  page.getByRole("list", { name: "メッセージ" }).getByText(body);
+
+test("登録からログイン、会話、DM、キックまで", async ({ browser }) => {
+  const ownerId = newId("owner");
+  const memberId = newId("member");
+  const owner = await register(browser, ownerId);
+  const member = await register(browser, memberId);
+
+  await test.step("ログアウトして、ログインし直す", async () => {
+    await button(member, "ログアウト").click();
+    await expect(member).toHaveURL("/login");
+    await fillAccount(member, memberId);
+    await button(member, "ログイン").click();
+    await expect(member).toHaveURL("/workspaces");
+  });
+
+  await test.step("ワークスペースを作って招待すると、相手の画面に現れる", async () => {
+    await button(owner, "新しく作る").click();
+    await owner.getByLabel("名前").fill("E2E確認");
+    await button(owner, "作る").click();
+    await expect(
+      owner.getByRole("heading", { name: "# general" }),
+    ).toBeVisible();
+    await button(owner, "メンバー管理").click();
+    await owner.getByLabel("招待する人のユーザーID").fill(memberId);
+    await button(owner, "招待する").click();
+    await expect(owner.getByText(`@${memberId} を招待しました`)).toBeVisible();
+    await button(owner, "閉じる").click();
+    await member.getByRole("link", { name: /E2E確認/ }).click();
+    await expect(
+      member.getByRole("heading", { name: "# general" }),
+    ).toBeVisible();
+  });
+
+  await test.step("チャンネルで送ると、再読み込みなしで相手に届く", async () => {
+    await send(owner, "**おはよう**ございます");
+    await expect(message(member, "おはよう")).toBeVisible();
+    await send(member, "どうも");
+    await expect(message(owner, "どうも")).toBeVisible();
+  });
+
+  await test.step("DMを始めると、相手の一覧に現れて会話できる", async () => {
+    await button(owner, "DMを始める").click();
+    await button(owner, `${memberId}とのDMを開く`).click();
+    await expect(
+      owner.getByRole("heading", { name: `@${memberId}` }),
+    ).toBeVisible();
+    await member.getByRole("link", { name: ownerId }).click();
+    await send(owner, "ないしょの話");
+    await expect(message(member, "ないしょの話")).toBeVisible();
+  });
+
+  await test.step("キックすると、相手は見られなくなり、DMも送れなくなる", async () => {
+    await button(owner, "メンバー管理").click();
+    await button(owner, `${memberId}をキック`).click();
+    await button(owner, "キックする").click();
+    await expect(member).toHaveURL("/workspaces");
+    await expect(member.getByText(/メンバーではありません/)).toBeVisible();
+    await button(owner, "閉じる").click();
+    await expect(message(owner, "ないしょの話")).toBeVisible();
+    await expect(owner.getByText(/送信できません/)).toBeVisible();
+  });
+});

@@ -21,12 +21,29 @@ import {
   createChannelSchema,
   type InviteToChannelInput,
   inviteToChannelSchema,
+  type OpenDmInput,
+  openDmSchema,
 } from "./channel-schema.js";
 import { ChannelsService } from "./channels.service.js";
+import { DmsService } from "./dms.service.js";
 
 @Controller()
 export class ChannelsController {
-  constructor(private readonly channels: ChannelsService) {}
+  constructor(
+    private readonly channels: ChannelsService,
+    private readonly dms: DmsService,
+  ) {}
+
+  /** DMを開く。なければ作る */
+  @Post("workspaces/:workspaceId/dms")
+  @HttpCode(200)
+  openDm(
+    @CurrentUser() user: Me,
+    @Param("workspaceId", new ZodPipe(idSchema)) workspaceId: string,
+    @Body(new ZodPipe(openDmSchema)) input: OpenDmInput,
+  ): Promise<ChannelSummary> {
+    return this.dms.open(user.id, workspaceId, input);
+  }
 
   @Get("workspaces/:workspaceId/channels")
   list(

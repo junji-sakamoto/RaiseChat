@@ -90,7 +90,7 @@ export class MessagesService {
     channelId: string,
     { body }: MessageInput,
   ): Promise<Message> {
-    const { workspaceId } = await this.permissions.requireChannelMember(
+    const { workspaceId } = await this.permissions.requireSender(
       userId,
       channelId,
     );

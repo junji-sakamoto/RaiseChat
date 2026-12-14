@@ -19,8 +19,7 @@ import type {
   CreateChannelInput,
   InviteToChannelInput,
 } from "./channel-schema.js";
-
-const summary = { id: true, name: true, type: true, isDefault: true } as const;
+import { channelColumns, DmsService } from "./dms.service.js";
 
 @Injectable()
 export class ChannelsService {
@@ -28,16 +27,25 @@ export class ChannelsService {
     private readonly prisma: PrismaService,
     private readonly permissions: PermissionsService,
     private readonly realtime: RealtimeGateway,
+    private readonly dms: DmsService,
   ) {}
 
-  /** 参加中のチャンネル。general を先頭に、残りは名前順 */
+  /** 参加中のチャンネルとDM。general を先頭に、残りは名前順。DMは最後に、相手の名前順 */
   async list(userId: string, workspaceId: string): Promise<ChannelSummary[]> {
     await this.permissions.requireMember(userId, workspaceId);
-    return this.prisma.channel.findMany({
+    const rows = await this.prisma.channel.findMany({
       where: { workspaceId, members: { some: { userId } } },
       orderBy: [{ isDefault: "desc" }, { name: "asc" }],
-      select: summary,
+      select: channelColumns,
     });
+    const all = await this.dms.describe(userId, rows);
+    const partnerName = (dm: ChannelSummary) => dm.partner?.displayName ?? "";
+    return [
+      ...all.filter(({ type }) => type !== "DM"),
+      ...all
+        .filter(({ type }) => type === "DM")
+        .sort((a, b) => partnerName(a).localeCompare(partnerName(b), "ja")),
+    ];
   }
 
   /** パブリックチャンネルの一覧。プライベートは、参加者にもここでは見せない */
@@ -67,10 +75,11 @@ export class ChannelsService {
     await this.permissions.requireOwner(userId, workspaceId);
     let channel: ChannelSummary;
     try {
-      channel = await this.prisma.channel.create({
+      const row = await this.prisma.channel.create({
         data: { workspaceId, name, type, members: { create: { userId } } },
-        select: summary,
+        select: channelColumns,
       });
+      [channel] = await this.dms.describe(userId, [row]);
     } catch (error) {
       if (!isUniqueViolation(error)) throw error;
       const message = "同じ名前のチャンネルがあります";
@@ -121,12 +130,12 @@ export class ChannelsService {
       channelId,
     );
     if (!joined) await this.addMember(workspaceId, channelId, userId);
-    return this.prisma.channel
-      .findUnique({ where: { id: channelId }, select: summary })
-      .then((channel) => {
-        if (!channel) throw channelNotFound();
-        return channel;
-      });
+    const channel = await this.prisma.channel.findUnique({
+      where: { id: channelId },
+      select: channelColumns,
+    });
+    if (!channel) throw channelNotFound();
+    return (await this.dms.describe(userId, [channel]))[0];
   }
 
   async members(userId: string, channelId: string): Promise<ChannelMember[]> {

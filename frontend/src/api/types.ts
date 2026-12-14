@@ -42,6 +42,16 @@ export type ChannelSummary = {
   type: "PUBLIC" | "PRIVATE" | "DM";
   /** 自動で作られる general だけ true */
   isDefault: boolean;
+  /** DMの相手。DM以外では空 */
+  partner: DmPartner | null;
+};
+
+export type DmPartner = {
+  id: string;
+  loginId: string;
+  displayName: string;
+  /** DMに参加しているか。キックされると false になり、送信できなくなる */
+  isActive: boolean;
 };
 
 /** 「チャンネルを探す」に出す、パブリックチャンネル */

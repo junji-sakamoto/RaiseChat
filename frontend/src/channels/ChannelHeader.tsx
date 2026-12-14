@@ -9,9 +9,10 @@ import type { ChannelSummary } from "../api/types";
 import { workspacesQuery } from "../api/workspaces";
 import { Modal } from "../components/Modal";
 import { useAction } from "../forms/use-action";
+import { channelLabel } from "./channel-label";
 import { InviteToChannelModal } from "./InviteToChannelModal";
 
-/** チャンネル名、参加者の人数と、オーナー用の操作(権限はサーバーでも確認する) */
+/** チャンネル名、参加者の人数と、オーナー用の操作(権限はサーバーでも確認する)。DMは相手の名前だけ */
 export function ChannelHeader({
   workspaceId,
   channel,
@@ -19,7 +20,11 @@ export function ChannelHeader({
   workspaceId: string;
   channel: ChannelSummary;
 }) {
-  const members = useQuery(channelMembersQuery(workspaceId, channel.id));
+  const isDm = channel.type === "DM";
+  const members = useQuery({
+    ...channelMembersQuery(workspaceId, channel.id),
+    enabled: !isDm,
+  });
   const { data: isOwner } = useQuery({
     ...workspacesQuery,
     select: (list) => list.find(({ id }) => id === workspaceId)?.isOwner,
@@ -32,10 +37,15 @@ export function ChannelHeader({
   return (
     <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-4 py-3">
       <h1 className="min-w-0 font-bold break-words">
-        {channel.type === "PRIVATE" ? "🔒" : "#"} {channel.name}
+        {channelLabel(channel)}
+        {channel.partner && (
+          <span className="ml-2 text-sm font-normal text-slate-500">
+            @{channel.partner.loginId}
+          </span>
+        )}
       </h1>
       <div className="flex shrink-0 items-center gap-2">
-        {members.data && (
+        {members.data && !isDm && (
           <span className="text-sm text-slate-600">
             参加者 {members.data.length}人
           </span>
@@ -49,7 +59,7 @@ export function ChannelHeader({
             招待
           </button>
         )}
-        {isOwner && !channel.isDefault && (
+        {isOwner && !channel.isDefault && !isDm && (
           <button
             type="button"
             onClick={() => setModal("delete")}

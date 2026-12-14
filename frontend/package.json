@@ -12,7 +12,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint --deny-warnings",
     "typecheck": "tsc -b",
-    "test": "node scripts/test.mjs run"
+    "test": "node scripts/test.mjs run",
+    "test:e2e": "npm run build && npm --prefix ../backend run build && playwright test"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.7",
@@ -26,6 +27,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.0",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "8.0.0",

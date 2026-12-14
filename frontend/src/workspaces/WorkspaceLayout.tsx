@@ -1,12 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, Navigate, NavLink, Outlet, useNavigate, useParams } from "react-router";
-import type { WorkspaceSummary } from "../api/types";
+import type { ChannelSummary, WorkspaceSummary } from "../api/types";
 import { channelsQuery } from "../api/channels";
 import { workspacesQuery } from "../api/workspaces";
 import { useUser } from "../auth/auth-context";
 import { BrowseChannelsModal } from "../channels/BrowseChannelsModal";
+import { channelLabel } from "../channels/channel-label";
 import { CreateChannelModal } from "../channels/CreateChannelModal";
+import { StartDmModal } from "../channels/StartDmModal";
 import { LogoutButton } from "../components/LogoutButton";
 import { QueryPending } from "../components/QueryPending";
 import { MembersModal } from "./MembersModal";
@@ -56,7 +58,7 @@ function Sidebar({
 }) {
   const navigate = useNavigate();
   const channels = useQuery(channelsQuery(workspace.id));
-  const [modal, setModal] = useState<"members" | "browse" | "create">();
+  const [modal, setModal] = useState<"members" | "browse" | "create" | "dm">();
   const close = () => setModal(undefined);
 
   return (
@@ -117,23 +119,29 @@ function Sidebar({
         </div>
       </div>
       {channels.data ? (
-        <ul className="p-2">
-          {channels.data.map(({ id, name, type }) => (
-            <li key={id}>
-              <NavLink
-                to={`/w/${workspace.id}/c/${id}`}
-                className={({ isActive }) =>
-                  `block truncate rounded px-2 py-1 ${isActive ? "bg-slate-800 text-white" : "hover:bg-slate-200"}`
-                }
-              >
-                {type === "PRIVATE" ? "🔒" : "#"} {name}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
+        <ChannelLinks
+          workspaceId={workspace.id}
+          channels={channels.data.filter(({ type }) => type !== "DM")}
+        />
       ) : (
         <QueryPending query={channels} />
       )}
+
+      <div className="flex items-center justify-between gap-2 px-3 pt-4 text-sm">
+        <h2 className="font-medium text-slate-600">DM</h2>
+        <button
+          type="button"
+          onClick={() => setModal("dm")}
+          aria-label="DMを始める"
+          className="text-blue-700 underline"
+        >
+          始める
+        </button>
+      </div>
+      <ChannelLinks
+        workspaceId={workspace.id}
+        channels={channels.data?.filter(({ type }) => type === "DM") ?? []}
+      />
       {modal === "members" && (
         <MembersModal workspaceId={workspace.id} onClose={close} />
       )}
@@ -143,6 +151,34 @@ function Sidebar({
       {modal === "create" && (
         <CreateChannelModal workspaceId={workspace.id} onClose={close} />
       )}
+      {modal === "dm" && (
+        <StartDmModal workspaceId={workspace.id} onClose={close} />
+      )}
     </nav>
+  );
+}
+
+function ChannelLinks({
+  workspaceId,
+  channels,
+}: {
+  workspaceId: string;
+  channels: ChannelSummary[];
+}) {
+  return (
+    <ul className="p-2">
+      {channels.map((channel) => (
+        <li key={channel.id}>
+          <NavLink
+            to={`/w/${workspaceId}/c/${channel.id}`}
+            className={({ isActive }) =>
+              `block truncate rounded px-2 py-1 ${isActive ? "bg-slate-800 text-white" : "hover:bg-slate-200"}`
+            }
+          >
+            {channelLabel(channel)}
+          </NavLink>
+        </li>
+      ))}
+    </ul>
   );
 }

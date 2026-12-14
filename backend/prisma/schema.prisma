@@ -81,11 +81,14 @@ model Channel {
   name        String?
   /// 自動で作られる general だけ true。削除できない
   isDefault   Boolean         @default(false)
+  /// DMの2人のIDを並べ替えて : でつないだもの。同じ2人のDMを1つだけにする。DM以外では空
+  dmKey       String?
   createdAt   DateTime        @default(now()) @db.Timestamptz(3)
   members     ChannelMember[]
   messages    Message[]
 
   @@unique([workspaceId, name])
+  @@unique([workspaceId, dmKey])
 }
 
 /// チャンネルの参加

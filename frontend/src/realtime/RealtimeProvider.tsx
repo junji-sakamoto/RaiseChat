@@ -4,6 +4,7 @@ import { io, type Socket } from "socket.io-client";
 import {
   allChannelMembersKey,
   channelMembersQuery,
+  channelsQuery,
   refreshChannels,
   removeChannel,
 } from "../api/channels";
@@ -57,11 +58,12 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       queryClient.removeQueries({ queryKey: workspaceKey(workspaceId) });
       void refreshList();
     });
-    // キックでは、チャンネルの参加者も変わる
+    // キックでは、チャンネルの参加者と、DMで相手に送れるかも変わる
     socket.on("workspace:members-changed", ({ workspaceId }) => {
       for (const queryKey of [
         membersQuery(workspaceId).queryKey,
         allChannelMembersKey(workspaceId),
+        channelsQuery(workspaceId).queryKey,
       ]) {
         void queryClient.invalidateQueries({ queryKey });
       }

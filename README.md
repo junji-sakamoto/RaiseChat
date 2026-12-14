@@ -8,7 +8,7 @@ Slack風のチームチャットアプリです。ワークスペースの中に
 
 しばらく使われていないと停止するため、最初の表示に約1分かかることがあります。
 
-> **現在の状況**: 新規登録、ログイン、ワークスペースとチャンネルの作成、メンバーの招待とキック、チャンネルでの会話(送信、編集、削除、Markdown)ができます。DMはこれから実装します。進捗は [docs/06-tasks.md](docs/06-tasks.md) を参照してください。
+> **現在の状況**: 新規登録、ログイン、ワークスペースとチャンネルの作成、メンバーの招待とキック、チャンネルとDMでの会話(送信、編集、削除、Markdown)ができます。スレッドやリアクションはこれから実装します。進捗は [docs/06-tasks.md](docs/06-tasks.md) を参照してください。
 
 ## 作成する機能
 
@@ -61,6 +61,7 @@ Slack風のチームチャットアプリです。ワークスペースの中に
 | Tailwind CSS | `tailwindcss`、`@tailwindcss/vite` | 4.3.5 | 見た目の指定 |
 | Testing Library | `@testing-library/react`、`dom`、`user-event`、`jest-dom` | 16.3.3、10.4.2、14.6.15、8.0.0 | 画面のテスト |
 | jsdom | `jsdom` | 31.2.0 | テスト用の仮のブラウザ |
+| Playwright | `@playwright/test` | 1.66.0 | 本物のブラウザを操作する自動テスト(E2E) |
 
 ### バックエンド(APIと配信)
 
@@ -101,7 +102,6 @@ Slack風のチームチャットアプリです。ワークスペースの中に
 
 | 技術 | 用途 | 時期 |
 |---|---|---|
-| Playwright | 画面操作の自動テスト | フェーズ4 |
 | Supabaseのファイル保存 | 公開時の画像、動画の保存 | フェーズ7 |
 
 技術を選んだ理由は [docs/03-architecture.md](docs/03-architecture.md) にまとめています。
@@ -157,6 +157,7 @@ http://localhost:5173 を開きます。フロントエンドとバックエン�
 | `npm run typecheck` | 型の間違いを調べる |
 | `npm test` | 自動テスト(バックエンドはデータベースとRedisの起動が必要。開発用のデータは消えない) |
 | `npm run build` | 公開用に変換する |
+| `npm run test:e2e` | `frontend` だけ。両方をビルドし、ブラウザで主要な流れを確かめる。初回だけ、先に `npx playwright install --only-shell chromium` でテスト用のブラウザを入れる |
 
 両方をビルドした後、`backend` で `npm start` を実行すると、公開時と同じ形で動きます。このときは http://localhost:3000 を開きます。
 

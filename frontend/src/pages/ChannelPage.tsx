@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Navigate, useParams } from "react-router";
 import { channelsQuery } from "../api/channels";
+import { channelLabel } from "../channels/channel-label";
 import { ChannelHeader } from "../channels/ChannelHeader";
 import { QueryPending } from "../components/QueryPending";
 import { Conversation } from "../messages/Conversation";
@@ -20,7 +21,7 @@ export function ChannelPage() {
   }
   return (
     <>
-      <title>{`${channel.name} | RaiseChat`}</title>
+      <title>{`${channelLabel(channel)} | RaiseChat`}</title>
       {/* 別のチャンネルに移ったら、開いていた小さな画面を引き継がない */}
       <ChannelHeader
         key={channel.id}
@@ -31,6 +32,7 @@ export function ChannelPage() {
         key={`conversation-${channel.id}`}
         workspaceId={workspaceId}
         channelId={channel.id}
+        canSend={channel.partner?.isActive !== false}
       />
     </>
   );
