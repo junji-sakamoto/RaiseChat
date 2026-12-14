@@ -9,6 +9,8 @@ import { BrowseChannelsModal } from "../channels/BrowseChannelsModal";
 import { channelLabel } from "../channels/channel-label";
 import { CreateChannelModal } from "../channels/CreateChannelModal";
 import { StartDmModal } from "../channels/StartDmModal";
+import { notify } from "../channels/unread";
+import { usePageVisible } from "../channels/use-page-visible";
 import { LogoutButton } from "../components/LogoutButton";
 import { QueryPending } from "../components/QueryPending";
 import { MembersModal } from "./MembersModal";
@@ -165,20 +167,39 @@ function ChannelLinks({
   workspaceId: string;
   channels: ChannelSummary[];
 }) {
+  const { channelId } = useParams();
+  const visible = usePageVisible();
   return (
     <ul className="p-2">
-      {channels.map((channel) => (
-        <li key={channel.id}>
-          <NavLink
-            to={`/w/${workspaceId}/c/${channel.id}`}
-            className={({ isActive }) =>
-              `block truncate rounded px-2 py-1 ${isActive ? "bg-slate-800 text-white" : "hover:bg-slate-200"}`
-            }
-          >
-            {channelLabel(channel)}
-          </NavLink>
-        </li>
-      ))}
+      {channels.map((channel) => {
+        const isDm = channel.type === "DM";
+        const { hasUnread, count } = notify(
+          channel,
+          visible && channel.id === channelId,
+        );
+        return (
+          <li key={channel.id}>
+            <NavLink
+              to={`/w/${workspaceId}/c/${channel.id}`}
+              className={({ isActive }) =>
+                `flex items-center justify-between gap-2 rounded px-2 py-1 ${isActive ? "bg-slate-800 text-white" : "hover:bg-slate-200"} ${hasUnread ? "font-bold" : ""}`
+              }
+            >
+              <span className="truncate">{channelLabel(channel)}</span>
+              {count > 0 ? (
+                <span className="shrink-0 rounded-full bg-red-700 px-2 text-xs leading-5 text-white">
+                  <span aria-hidden="true">{isDm ? count : `@${count}`}</span>
+                  <span className="sr-only">
+                    {isDm ? `未読${count}件` : `メンション${count}件`}
+                  </span>
+                </span>
+              ) : (
+                hasUnread && <span className="sr-only">未読あり</span>
+              )}
+            </NavLink>
+          </li>
+        );
+      })}
     </ul>
   );
 }

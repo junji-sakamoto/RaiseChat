@@ -21,17 +21,21 @@ import {
   createChannelSchema,
   type InviteToChannelInput,
   inviteToChannelSchema,
+  type MarkReadInput,
+  markReadSchema,
   type OpenDmInput,
   openDmSchema,
 } from "./channel-schema.js";
 import { ChannelsService } from "./channels.service.js";
 import { DmsService } from "./dms.service.js";
+import { UnreadService } from "./unread.service.js";
 
 @Controller()
 export class ChannelsController {
   constructor(
     private readonly channels: ChannelsService,
     private readonly dms: DmsService,
+    private readonly unread: UnreadService,
   ) {}
 
   /** DMを開く。なければ作る */
@@ -86,6 +90,17 @@ export class ChannelsController {
     @Param("channelId", new ZodPipe(idSchema)) channelId: string,
   ): Promise<ChannelSummary> {
     return this.channels.join(user.id, channelId);
+  }
+
+  /** 既読にする */
+  @Post("channels/:channelId/read")
+  @HttpCode(204)
+  read(
+    @CurrentUser() user: Me,
+    @Param("channelId", new ZodPipe(idSchema)) channelId: string,
+    @Body(new ZodPipe(markReadSchema)) input: MarkReadInput,
+  ): Promise<void> {
+    return this.unread.read(user.id, channelId, input);
   }
 
   @Get("channels/:channelId/members")

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it } from "vitest";
 import type { BrowseChannel, ChannelSummary } from "../api/types";
 import { fakeSocket } from "../test/fake-socket";
-import { me, open } from "../test/open";
+import { me, noUnread, open } from "../test/open";
 
 const general: ChannelSummary = {
   id: "g",
@@ -11,6 +11,7 @@ const general: ChannelSummary = {
   type: "PUBLIC",
   isDefault: true,
   partner: null,
+  ...noUnread,
 };
 const question: ChannelSummary = {
   id: "q",
@@ -18,6 +19,7 @@ const question: ChannelSummary = {
   type: "PUBLIC",
   isDefault: false,
   partner: null,
+  ...noUnread,
 };
 const staff: ChannelSummary = {
   id: "s",
@@ -25,6 +27,7 @@ const staff: ChannelSummary = {
   type: "PRIVATE",
   isDefault: false,
   partner: null,
+  ...noUnread,
 };
 const sato = { ...me, id: "2", loginId: "sato", displayName: "佐藤" };
 const dm: ChannelSummary = {
@@ -33,6 +36,7 @@ const dm: ChannelSummary = {
   type: "DM",
   isDefault: false,
   partner: { id: "2", loginId: "sato", displayName: "佐藤", isActive: true },
+  ...noUnread,
 };
 
 let isOwner: boolean;
@@ -78,7 +82,13 @@ function reply(url: string, { method, body }: RequestInit): Response {
         { status: 409 },
       );
     }
-    const created = { id: "new", isDefault: false, partner: null, ...input };
+    const created: ChannelSummary = {
+      id: "new",
+      isDefault: false,
+      partner: null,
+      ...noUnread,
+      ...input,
+    };
     channels = [...channels, created];
     return Response.json(created, { status: 201 });
   }

@@ -148,12 +148,14 @@ model Reaction {
 
 /// メンション。本文に書かれた相手のうち、チャンネルの参加者だけを入れる
 model Mention {
-  messageId String   @db.Uuid
-  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
-  userId    String   @db.Uuid
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  messageId String    @db.Uuid
+  message   Message   @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// 読んだ日時。空なら未読
+  readAt    DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
 
   @@id([messageId, userId])
-  @@index([userId])
+  @@index([userId, readAt])
 }

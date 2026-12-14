@@ -1,5 +1,6 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { messagesQuery } from "../api/messages";
+import { useMarkRead } from "../channels/use-mark-read";
 import { MessageList } from "./MessageList";
 
 /** 中央の会話と入力欄 */
@@ -16,6 +17,7 @@ export function Conversation({
   onOpenThread: (messageId: string) => void;
 }) {
   const query = useInfiniteQuery(messagesQuery(workspaceId, channelId));
+  useMarkRead(workspaceId, channelId, query.data?.pages[0].messages[0]?.id);
   return (
     <MessageList
       workspaceId={workspaceId}

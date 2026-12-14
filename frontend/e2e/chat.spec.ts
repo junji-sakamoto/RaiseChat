@@ -89,9 +89,21 @@ test("登録からログイン、会話、DM、キックまで", async ({ browse
     await expect(
       owner.getByRole("heading", { name: `@${memberId}` }),
     ).toBeVisible();
-    await member.getByRole("link", { name: ownerId }).click();
+    const link = member.getByRole("link", { name: ownerId });
+    await expect(link).toBeVisible();
+    // 相手が別のチャンネルを見ている間に送ると、件数が出て、開くと消える
     await send(owner, "ないしょの話");
+    await expect(link).toContainText("未読1件");
+    await expect(member).toHaveTitle("(1) # general | RaiseChat");
+    await link.click();
     await expect(message(member, "ないしょの話")).toBeVisible();
+    await expect(member).toHaveTitle(`${ownerId} | RaiseChat`);
+    await member.getByRole("link", { name: "# general" }).click();
+    await expect(
+      member.getByRole("heading", { name: "# general" }),
+    ).toBeVisible();
+    await expect(link).not.toContainText("未読");
+    await link.click();
   });
 
   await test.step("候補から選んでメンションし、相手がリアクションを付ける", async () => {

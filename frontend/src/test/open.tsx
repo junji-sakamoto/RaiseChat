@@ -12,6 +12,9 @@ export const me = {
   statusText: null,
 };
 
+/** 未読がないときの、チャンネルの件数 */
+export const noUnread = { unreadCount: 0, mentionCount: 0, threadMentions: [] };
+
 type Reply = (
   url: string,
   options: RequestInit,

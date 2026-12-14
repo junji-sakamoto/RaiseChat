@@ -45,6 +45,12 @@ export const channelsApi = {
     request<ChannelSummary>(`/api/channels/${channelId}/join`, {
       method: "POST",
     }),
+  /** messageId まで読んだことにする。返信のIDなら、そのスレッドのメンションだけが既読になる */
+  read: (channelId: string, messageId: string) =>
+    request<void>(`/api/channels/${channelId}/read`, {
+      method: "POST",
+      body: { messageId },
+    }),
   invite: (channelId: string, userId: string) =>
     request<void>(`/api/channels/${channelId}/members`, {
       method: "POST",

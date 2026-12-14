@@ -10,6 +10,7 @@ import {
 } from "../api/channels";
 import { applyMessage } from "../api/messages";
 import { membersQuery, workspaceKey, workspacesQuery } from "../api/workspaces";
+import { useUser } from "../auth/auth-context";
 import type { ClientToServerEvents, ServerToClientEvents } from "./events";
 
 const RETRY_MS = 3000;
@@ -17,6 +18,7 @@ const RETRY_MS = 3000;
 /** サーバーからの配信を受け取り、画面のデータに反映する */
 export function RealtimeProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
+  const userId = useUser().id;
   const [offline, setOffline] = useState(false);
 
   useEffect(() => {
@@ -86,22 +88,36 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     socket.on("channel:deleted", ({ workspaceId, channelId }) =>
       removeChannel(queryClient, workspaceId, channelId),
     );
-    // メッセージは数が多いため、取り直さずに、届いた1件だけを反映する
-    socket.on("message:created", ({ workspaceId, message }) =>
-      applyMessage(queryClient, workspaceId, message, true),
+    // 未読の件数は自分で計算せず、チャンネルの一覧ごと取り直す
+    const refreshUnread = (workspaceId: string) =>
+      void queryClient.invalidateQueries({
+        queryKey: channelsQuery(workspaceId).queryKey,
+      });
+    socket.on("unread:changed", ({ workspaceId }) =>
+      refreshUnread(workspaceId),
     );
-    for (const name of ["message:updated", "message:deleted"] as const) {
-      socket.on(name, ({ workspaceId, message }) =>
-        applyMessage(queryClient, workspaceId, message, false),
-      );
-    }
+    // メッセージは数が多いため、取り直さずに、届いた1件だけを反映する
+    socket.on("message:created", ({ workspaceId, message }) => {
+      applyMessage(queryClient, workspaceId, message, true);
+      // 返信の中のメンションは、unread:changed で届く
+      if (!message.parentId && message.author.id !== userId) {
+        refreshUnread(workspaceId);
+      }
+    });
+    socket.on("message:updated", ({ workspaceId, message }) =>
+      applyMessage(queryClient, workspaceId, message, false),
+    );
+    socket.on("message:deleted", ({ workspaceId, message }) => {
+      applyMessage(queryClient, workspaceId, message, false);
+      refreshUnread(workspaceId);
+    });
 
     return () => {
       window.clearTimeout(timer);
       socket.off();
       socket.disconnect();
     };
-  }, [queryClient]);
+  }, [queryClient, userId]);
 
   return (
     <>

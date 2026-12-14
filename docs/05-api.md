@@ -65,7 +65,7 @@
 
 | メソッド | URL | 内容 | 使える人 | 要件 |
 |---|---|---|---|---|
-| GET | `/api/workspaces/:workspaceId/channels` | 参加中のチャンネルとDM。未読とメンションの件数はフェーズ6で追加 | メンバー | N-1、N-2 |
+| GET | `/api/workspaces/:workspaceId/channels` | 参加中のチャンネルとDM。未読とメンションの件数も入る | メンバー | N-1、N-2 |
 | GET | `/api/workspaces/:workspaceId/channels/browse` | パブリックチャンネルの一覧 | メンバー | W-2 |
 | POST | `/api/workspaces/:workspaceId/channels` | 作成 | オーナー | O-3 |
 | DELETE | `/api/channels/:channelId` | 削除 | オーナー | O-3 |
@@ -73,7 +73,11 @@
 | GET | `/api/channels/:channelId/members` | 参加者一覧 | 参加者 | M-8 |
 | POST | `/api/channels/:channelId/members` | プライベートチャンネルへの招待 | オーナー | W-3 |
 | POST | `/api/workspaces/:workspaceId/dms` | DMを開く。なければ作る | メンバー | M-2 |
-| POST | `/api/channels/:channelId/read` | 既読にする | 参加者 | N-1、N-2 |
+| POST | `/api/channels/:channelId/read` | 既読にする。`messageId` で、どこまで読んだかを渡す | 参加者 | N-1、N-2 |
+
+チャンネルの返事には、自分の未読も入る。`unreadCount` は未読の投稿、`mentionCount` はその中の自分あてのメンション、`threadMentions` は、返信の中に未読のメンションがあるスレッドと件数(`[{ "parentId": "...", "count": 1 }]`)。
+
+既読のAPIは、`messageId` が通常の投稿なら、そこまでの投稿とメンションを既読にする。返信なら、そのスレッドの、そこまでのメンションだけを既読にする。古いIDを送っても、前には戻らない。そのチャンネルにないIDでは404。
 
 ### メッセージ
 
@@ -112,7 +116,7 @@
 | `message:created` | channel | 投稿、返信 |
 | `message:updated` | channel | 編集、リアクションの追加と取り消し、返信の件数の変化 |
 | `message:deleted` | channel | 削除 |
-| `mention:created`(フェーズ6で追加) | user | 自分へのメンション |
+| `unread:changed` | user | 自分の未読の件数が変わった。メンションされた、取り消された、既読にした |
 | `channel:created` | workspace | パブリックチャンネルの作成 |
 | `channel:joined` | user | 自分が参加、招待された。新しいDMが始まった |
 | `channel:members-changed` | channel | 参加者の増加。キックでは `workspace:members-changed` が届く |

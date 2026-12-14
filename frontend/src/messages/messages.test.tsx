@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it } from "vitest";
 import type { Message } from "../api/types";
 import { fakeSocket } from "../test/fake-socket";
-import { me, open } from "../test/open";
+import { me, noUnread, open } from "../test/open";
 
 const sato = { id: "2", loginId: "sato", displayName: "佐藤" };
 const suzuki = { id: "3", loginId: "suzuki", displayName: "鈴木" };
@@ -64,7 +64,13 @@ function reply(
   }
   if (url === "/api/workspaces/a/channels") {
     return Response.json([
-      { id: "g", name: "general", type: "PUBLIC", isDefault: true },
+      {
+        id: "g",
+        name: "general",
+        type: "PUBLIC",
+        isDefault: true,
+        ...noUnread,
+      },
     ]);
   }
   if (url.endsWith("/members")) return Response.json([me, sato, suzuki]);
