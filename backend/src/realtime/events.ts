@@ -1,8 +1,19 @@
-/**
- * サーバーからブラウザへ届くイベントの一覧(docs/05-api.md)。
- * ワークスペースとチャンネルを作るフェーズ3から追加する。
- */
-export type ServerToClientEvents = Record<never, never>;
+// frontend/src/realtime/events.ts にも同じ型がある。変えたら両方を直す
+
+/** サーバーからブラウザへ届くイベントの一覧(docs/05-api.md) */
+export type ServerToClientEvents = {
+  /** 部屋に入り終わった。これより前の配信は届いていないことがある */
+  ready: () => void;
+  "workspace:joined": (data: { workspaceId: string }) => void;
+  "workspace:removed": (data: { workspaceId: string }) => void;
+  "workspace:members-changed": (data: { workspaceId: string }) => void;
+};
 
 /** 書き込みはHTTPのAPIで受けるため、ブラウザから送るイベントはない */
 export type ClientToServerEvents = Record<never, never>;
+
+/** サーバーどうしの連絡 */
+export type InterServerEvents = {
+  /** この人の入る部屋を、データベースを見て計算し直す */
+  "rooms:sync": (userId: string) => void;
+};

@@ -9,9 +9,11 @@ import { ApiErrorFilter } from "./common/api-error.filter.js";
 import { OriginGuard } from "./common/origin.guard.js";
 import { HealthController } from "./health/health.controller.js";
 import { MeController } from "./me/me.controller.js";
+import { PermissionsModule } from "./permissions/permissions.module.js";
 import { PrismaModule } from "./prisma/prisma.module.js";
 import { RealtimeModule } from "./realtime/realtime.module.js";
 import { RedisModule } from "./redis/redis.module.js";
+import { WorkspacesModule } from "./workspaces/workspaces.module.js";
 
 // 公開時だけ、ビルドした画面もここから配る。開発中の画面はViteが配る
 const frontend =
@@ -43,9 +45,11 @@ const frontend =
   imports: [
     PrismaModule,
     RedisModule,
+    PermissionsModule,
     SessionModule,
     RealtimeModule,
     AuthModule,
+    WorkspacesModule,
     ...frontend,
   ],
   controllers: [HealthController, MeController],

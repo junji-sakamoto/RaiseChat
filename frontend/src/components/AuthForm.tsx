@@ -1,8 +1,8 @@
-import { type SubmitEvent, useState } from "react";
 import { Link } from "react-router";
 import { authApi } from "../api/auth";
-import { ApiError } from "../api/client";
 import { loginSchema, registerSchema } from "../auth/auth-schema";
+import { Field } from "../forms/Field";
+import { useFormSubmit } from "../forms/use-form-submit";
 
 const TEXT = {
   login: {
@@ -19,48 +19,18 @@ const TEXT = {
   },
 } as const;
 
-type Errors = { message?: string; fields?: Record<string, string> };
-
 export function AuthForm({ mode }: { mode: keyof typeof TEXT }) {
-  const [errors, setErrors] = useState<Errors>({});
-  const [pending, setPending] = useState(false);
   const text = TEXT[mode];
-
-  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const values = Object.fromEntries(new FormData(event.currentTarget));
-
-    // 同じルールをサーバーでも必ず確認する。ここでは早く知らせるために使う
-    const schema = mode === "register" ? registerSchema : loginSchema;
-    const result = schema.safeParse(values);
-    if (!result.success) {
-      const fields: Record<string, string> = {};
-      for (const issue of result.error.issues) {
-        fields[issue.path.join(".")] ??= issue.message;
-      }
-      setErrors({ fields });
-      return;
-    }
-
-    setErrors({});
-    setPending(true);
-    try {
-      await authApi[mode](result.data);
+  const { errors, pending, handleSubmit } = useFormSubmit(
+    mode === "register" ? registerSchema : loginSchema,
+    async (values) => {
+      await authApi[mode](values);
       // ページごと読み込み直し、ログイン前の表示を残さない
       window.location.assign("/workspaces");
-    } catch (error) {
-      if (!(error instanceof ApiError)) {
-        setErrors({
-          message: "通信できませんでした。接続を確認して、もう一度試してください",
-        });
-      } else if (error.fields) {
-        setErrors({ fields: error.fields });
-      } else {
-        setErrors({ message: error.message });
-      }
-      setPending(false);
-    }
-  }
+      // 移動が終わるまで「送信中」のままにし、二重に送らせない
+      await new Promise(() => {});
+    },
+  );
 
   return (
     <>
@@ -107,49 +77,5 @@ export function AuthForm({ mode }: { mode: keyof typeof TEXT }) {
         </Link>
       </p>
     </>
-  );
-}
-
-function Field({
-  name,
-  label,
-  type = "text",
-  autoComplete,
-  hint,
-  error,
-}: {
-  name: string;
-  label: string;
-  type?: "text" | "password";
-  autoComplete: string;
-  hint?: string;
-  error?: string;
-}) {
-  return (
-    <div>
-      <label htmlFor={name} className="block text-sm font-medium">
-        {label}
-      </label>
-      <input
-        id={name}
-        name={name}
-        type={type}
-        autoComplete={autoComplete}
-        autoCapitalize="none"
-        spellCheck={false}
-        aria-invalid={Boolean(error)}
-        aria-describedby={error || hint ? `${name}-note` : undefined}
-        className="mt-1 w-full rounded border border-slate-300 px-3 py-2 aria-invalid:border-red-600"
-      />
-      {(error || hint) && (
-        <p
-          id={`${name}-note`}
-          role={error ? "alert" : undefined}
-          className={`mt-1 text-sm ${error ? "text-red-700" : "text-slate-500"}`}
-        >
-          {error ?? hint}
-        </p>
-      )}
-    </div>
   );
 }

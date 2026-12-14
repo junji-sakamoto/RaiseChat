@@ -21,10 +21,11 @@ export class ZodPipe<Schema extends z.ZodType> implements PipeTransform {
 
     const fields: Record<string, string> = {};
     for (const issue of result.error.issues) {
-      fields[issue.path.join(".")] ??= issue.message;
+      // URLのIDのように、項目名がない入力もある
+      if (issue.path.length > 0) fields[issue.path.join(".")] ??= issue.message;
     }
     throw new ApiError(400, "INVALID_INPUT", "入力内容を確認してください", {
-      fields,
+      fields: Object.keys(fields).length > 0 ? fields : undefined,
     });
   }
 }

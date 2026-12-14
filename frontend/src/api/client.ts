@@ -12,6 +12,13 @@ export class ApiError extends Error {
   }
 }
 
+/** 画面に出す理由。断られた理由はそのまま、届かなかったときは決まった文を返す */
+export function errorMessage(error: unknown): string {
+  return error instanceof ApiError
+    ? error.message
+    : "通信できませんでした。接続を確認して、もう一度試してください";
+}
+
 /**
  * APIとの通信はすべてここを通す。ログインのCookieはブラウザが自動で送る。
  * 断られたら ApiError、サーバーに届かなければ別のエラーを投げる。

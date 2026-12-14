@@ -47,7 +47,9 @@
 - 入力ルールとAPIの型は、backendとfrontendの両方にある。片方を変えたら、もう片方も変える
 - 表を追加したら、マイグレーションでRLSを有効にする
 - APIの処理順: ログイン確認 → 入力の検証(Zod) → 権限確認 → 処理 → 配信 → 返事
-- 権限の確認は `backend/src/permissions/` にまとめる(フェーズ3で作る)。画面でボタンを隠すだけで済ませない
+- 権限の確認は `backend/src/permissions/` の `PermissionsService` にまとめる。画面でボタンを隠すだけで済ませない
+- 所属や参加を変えたら、保存した後に `RealtimeGateway` の `syncUser()` を呼び、それから配信する
+- 画面のデータ取得はTanStack Queryを使い、配信を受けたら `RealtimeProvider` で取り直す
 - 書き込みはHTTPのAPIだけで受ける。Socket.IOはサーバーからの配信専用で、DBへの保存後に送る
 - APIからの配信は `RealtimeGateway`、DBは `PrismaService` を、コンストラクターで受け取って使う
 - Redisは `RedisService` の `attempt()` で使い、失敗しても別の方法で続ける。消えてもよいものだけを置き、権限、所属、未読、メッセージは置かない

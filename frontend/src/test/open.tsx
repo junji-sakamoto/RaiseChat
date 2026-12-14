@@ -1,0 +1,31 @@
+import { render } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { vi } from "vitest";
+import { AuthProvider } from "../auth/AuthProvider";
+import { routes } from "../router";
+
+export const me = {
+  id: "1",
+  loginId: "tanaka",
+  displayName: "田中",
+  statusEmoji: null,
+  statusText: null,
+};
+
+type Reply = (url: string, options: RequestInit) => Response;
+
+/** バックエンドの返事を決めて、指定したURLの画面を開く */
+export function open(path: string, reply: Reply) {
+  const fetchMock = vi.fn(async (url: string, options: RequestInit = {}) =>
+    reply(url, options),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  render(
+    <AuthProvider>
+      <RouterProvider
+        router={createMemoryRouter(routes, { initialEntries: [path] })}
+      />
+    </AuthProvider>,
+  );
+  return fetchMock;
+}
