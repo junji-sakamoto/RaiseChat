@@ -85,6 +85,28 @@ export class PermissionsService {
     return channel;
   }
 
+  /** 送信できるか。DMの相手がキックされると、残った人は読めるが送れない */
+  async requireSender(
+    userId: string,
+    channelId: string,
+  ): Promise<VisibleChannel> {
+    const channel = await this.requireChannelMember(userId, channelId);
+    if (channel.type === "DM") {
+      const partner = await this.prisma.channelMember.findFirst({
+        where: { channelId, userId: { not: userId } },
+        select: { userId: true },
+      });
+      if (!partner) {
+        throw new ApiError(
+          409,
+          "PARTNER_LEFT",
+          "相手がこのワークスペースにいないため、送信できません",
+        );
+      }
+    }
+    return channel;
+  }
+
   /**
    * 自分のメッセージか。参加していない人には、メッセージがあることも知らせない。
    * 他人のメッセージは、オーナーでも編集や削除ができない。

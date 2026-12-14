@@ -50,6 +50,12 @@ export const channelsApi = {
       method: "POST",
       body: { userId },
     }),
+  /** DMを開く。なければ作られる */
+  openDm: (workspaceId: string, userId: string) =>
+    request<ChannelSummary>(`/api/workspaces/${workspaceId}/dms`, {
+      method: "POST",
+      body: { userId },
+    }),
 };
 
 /** チャンネルの一覧(参加中と、探す画面)を取り直す */
@@ -65,7 +71,7 @@ export function refreshChannels(
   }
 }
 
-/** 参加したチャンネルを一覧に加える。取り直しを待たずに、すぐ開けるようにする */
+/** 参加したチャンネルや開いたDMを一覧に加える。取り直しを待たずに、すぐ開けるようにする */
 export async function addChannel(
   queryClient: QueryClient,
   workspaceId: string,
@@ -74,8 +80,11 @@ export async function addChannel(
   const { queryKey } = channelsQuery(workspaceId);
   // 取得の途中だった古い一覧で、上書きされないようにする
   await queryClient.cancelQueries({ queryKey });
-  queryClient.setQueryData(queryKey, (list) =>
-    list?.some(({ id }) => id === channel.id) ? list : [...(list ?? []), channel],
+  queryClient.setQueryData(queryKey, (list = []) =>
+    list.some(({ id }) => id === channel.id)
+      ? // 再開したDMは、相手の状態が変わっている
+        list.map((current) => (current.id === channel.id ? channel : current))
+      : [...list, channel],
   );
   refreshChannels(queryClient, workspaceId);
 }

@@ -13,5 +13,9 @@ export const createChannelSchema = z.object({
 /** プライベートチャンネルへの招待(要件 W-3) */
 export const inviteToChannelSchema = z.object({ userId: idSchema });
 
-export type CreateChannelInput = z.infer<typeof createChannelSchema>;
+/** DMを開く(要件 M-2)。userId は相手 */
+export const openDmSchema = z.object({ userId: idSchema });
+
+export type OpenDmInput = z.infer<typeof openDmSchema>;
+export type CreateChannelInput= z.infer<typeof createChannelSchema>;
 export type InviteToChannelInput = z.infer<typeof inviteToChannelSchema>;

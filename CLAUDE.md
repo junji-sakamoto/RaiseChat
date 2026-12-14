@@ -23,7 +23,7 @@
 - `backend` と `frontend` のそれぞれで `npm run dev`: 起動。両方必要で、開くのは http://localhost:5173
 - `backend` で `npm run db:migrate`: 作成済みのマイグレーションを開発用データベースに反映
 - `backend` の `npm test`: データベースとRedisの起動が必要。`raisechat_test` とRedisの1番を使い、開発用のデータは消さない
-- 完了前に必ず、`backend` と `frontend` の両方で通す: `npm run lint`、`npm run typecheck`、`npm test`、`npm run build`
+- 完了前に必ず、`backend` と `frontend` の両方で通す: `npm run lint`、`npm run typecheck`、`npm test`、`npm run build`。その後 `frontend` で `npm run test:e2e`(主要な流れ。`raisechat_test` を使うため、`backend` の `npm test` と同時に動かさない)
 
 ## ブランチ運用
 
