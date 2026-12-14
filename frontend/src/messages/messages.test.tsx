@@ -23,6 +23,9 @@ function message(number: number, values: Partial<Message> = {}): Message {
     createdAt: new Date(Date.UTC(2026, 0, 1, 0, number)).toISOString(),
     editedAt: null,
     isDeleted: false,
+    parentId: null,
+    replyCount: 0,
+    revision: 0,
     ...values,
   };
 }
@@ -35,9 +38,18 @@ beforeEach(() => {
 
 function change(url: string, values: Partial<Message>): Response {
   const index = stored.findIndex(({ id }) => url.endsWith(`/${id}`));
-  stored[index] = { ...stored[index], ...values };
+  const { revision } = stored[index];
+  stored[index] = { ...stored[index], ...values, revision: revision + 1 };
   return Response.json(stored[index]);
 }
+
+const repliesOf = (parentId: string) =>
+  stored.filter((item) => item.parentId === parentId);
+/** 返信の件数は、サーバーと同じく、削除されたものを除いて数える */
+const counted = (parent: Message): Message => ({
+  ...parent,
+  replyCount: repliesOf(parent.id).filter(({ isDeleted }) => !isDeleted).length,
+});
 
 function reply(
   url: string,
@@ -56,17 +68,25 @@ function reply(
   if (failing) throw new TypeError("通信の失敗");
   if (method === "GET") {
     const before = new URL(url, "http://localhost").searchParams.get("before");
-    const older = stored.filter(({ id }) => !before || id < before);
+    const parentId = /messages\/(\w+)\/replies/.exec(url)?.[1] ?? null;
+    const older = stored.filter(
+      (item) => item.parentId === parentId && (!before || item.id < before),
+    );
+    const parent = stored.find(({ id }) => id === parentId);
     const response = Response.json({
-      messages: older.slice(-50).reverse(),
+      messages: older.slice(-50).reverse().map(counted),
       hasMore: older.length > 50,
+      parent: parent && counted(parent),
     });
     return delay ? delay.then(() => response) : response;
   }
   if (method === "DELETE") {
     return change(url, { body: "", isDeleted: true });
   }
-  const input = JSON.parse(String(body)) as { body: string };
+  const input = JSON.parse(String(body)) as {
+    body: string;
+    parentId?: string;
+  };
   if (method === "PATCH") {
     return change(url, { ...input, editedAt: "2026-01-02T00:00:00.000Z" });
   }
@@ -144,7 +164,12 @@ it("相手の投稿、編集、削除が、再読み込みなしで反映され�
   const theirs = message(2, { author: sato, body: "やあ" });
   await receive("created", theirs);
   expect(bodies()).toEqual(["本文1", "やあ"]);
-  const edited = { ...theirs, body: "やあ!", editedAt: theirs.createdAt };
+  const edited = {
+    ...theirs,
+    body: "やあ!",
+    editedAt: theirs.createdAt,
+    revision: 1,
+  };
   await receive("updated", edited);
   expect(bodies()).toEqual(["本文1", "やあ!"]);
   expect(screen.getByText("(編集済み)")).toBeInTheDocument();
@@ -152,7 +177,12 @@ it("相手の投稿、編集、削除が、再読み込みなしで反映され�
   // 順番が前後して届いても、古い内容には戻らない
   await receive("created", theirs);
   expect(bodies()).toEqual(["本文1", "やあ!"]);
-  await receive("deleted", { ...edited, body: "", isDeleted: true });
+  await receive("deleted", {
+    ...edited,
+    body: "",
+    isDeleted: true,
+    revision: 2,
+  });
   await receive("updated", edited);
   expect(bodies()).toEqual(["本文1"]);
   expect(screen.getByText("このメッセージは削除されました")).toBeVisible();
@@ -231,6 +261,86 @@ it("つなぎ直すと、切れていた間の投稿と変更を取り直す", a
   );
   await waitFor(() => expect(bodies()).toHaveLength(61));
   expect(screen.getByText("このメッセージは削除されました")).toBeVisible();
+});
+
+const threadPanel = () =>
+  within(screen.getByRole("complementary", { name: "スレッド" }));
+
+it("返信はスレッドに入り、会話には件数だけが出る", async () => {
+  stored = [message(1, { author: sato }), message(2)];
+  start();
+  await screen.findByText("本文1");
+  await userEvent.click(screen.getAllByRole("button", { name: "返信" })[0]);
+  const panel = threadPanel();
+  expect(await panel.findByText("本文1")).toBeVisible();
+
+  await userEvent.type(panel.getByLabelText("返信を入力"), "了解{Enter}");
+  const list = panel.getByRole("list", { name: "返信" });
+  expect(await within(list).findByText("了解")).toBeVisible();
+  expect(stored[2]).toMatchObject({ body: "了解", parentId: "m001" });
+  // 配信も届くが、二重に表示せず、中央の会話にも出さない
+  await receive("created", stored[2]);
+  await receive("updated", { ...counted(stored[0]), revision: 1 });
+  expect(screen.getAllByText("了解")).toHaveLength(1);
+  expect(button("1件の返信")).toBeVisible();
+
+  // スレッドの中では、さらに返信できない
+  expect(panel.queryByRole("button", { name: "返信" })).toBeNull();
+  await userEvent.click(panel.getByRole("button", { name: "スレッドを閉じる" }));
+  expect(screen.queryByText("了解")).toBeNull();
+  await userEvent.click(button("1件の返信"));
+  expect(await screen.findByText("了解")).toBeVisible();
+});
+
+it("開いているスレッドに、相手の返信と、元のメッセージの変更が反映される", async () => {
+  stored = [message(1), message(2, { author: sato, parentId: "m001" })];
+  start();
+  await userEvent.click(await screen.findByRole("button", { name: "1件の返信" }));
+  const panel = threadPanel();
+  await panel.findByText("本文2");
+  await receive(
+    "created",
+    message(3, { author: sato, parentId: "m001", body: "追加" }),
+  );
+  expect(panel.getByText("追加")).toBeVisible();
+
+  const changed = message(1, { body: "変更後", replyCount: 2, revision: 3 });
+  await receive("updated", changed);
+  expect(screen.getAllByText("変更後")).toHaveLength(2);
+  expect(button("2件の返信")).toBeVisible();
+  // 遅れて届いた古い番号のものでは、件数も内容も戻らない
+  await receive("updated", message(1, { replyCount: 1, revision: 2 }));
+  expect(screen.getAllByText("変更後")).toHaveLength(2);
+  expect(button("2件の返信")).toBeVisible();
+
+  // 元のメッセージが削除されても、返信は残る
+  await receive("deleted", {
+    ...changed,
+    body: "",
+    isDeleted: true,
+    revision: 4,
+  });
+  expect(panel.getByText("このメッセージは削除されました")).toBeVisible();
+  expect(panel.getByText("本文2")).toBeVisible();
+  expect(button("2件の返信")).toBeVisible();
+});
+
+it("スレッドを読み込んでいる間に届いた返信も、消えない", async () => {
+  stored = [message(1), message(2, { parentId: "m001" })];
+  start();
+  const opener = await screen.findByRole("button", { name: "1件の返信" });
+  let finish = () => {};
+  delay = new Promise((resolve) => {
+    finish = resolve;
+  });
+  await userEvent.click(opener);
+  await receive(
+    "created",
+    message(3, { author: sato, parentId: "m001", body: "途中で届いた" }),
+  );
+  finish();
+  expect(await threadPanel().findByText("途中で届いた")).toBeVisible();
+  expect(threadPanel().getByText("本文2")).toBeVisible();
 });
 
 it("Markdownを表示し、HTMLや危険なリンクは動かさない", async () => {

@@ -1,0 +1,70 @@
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { applyMessage, threadQuery } from "../api/messages";
+import { useUser } from "../auth/auth-context";
+import { MessageItem } from "./MessageItem";
+import { MessageList } from "./MessageList";
+
+/** 右側のスレッド。元のメッセージ、返信、入力欄を表示する(要件 M-4) */
+export function ThreadPanel({
+  workspaceId,
+  channelId,
+  parentId,
+  canSend,
+  onClose,
+}: {
+  workspaceId: string;
+  channelId: string;
+  parentId: string;
+  canSend: boolean;
+  onClose: () => void;
+}) {
+  const user = useUser();
+  const queryClient = useQueryClient();
+  const query = useInfiniteQuery(threadQuery(workspaceId, parentId));
+  const parent = query.data?.pages[0].parent;
+
+  return (
+    <aside
+      aria-label="スレッド"
+      className="flex w-96 shrink-0 flex-col border-l border-slate-200"
+    >
+      <div className="flex items-center min-h-14 justify-between border-b border-slate-200 px-4 py-2">
+        <h2 className="font-bold">スレッド</h2>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="スレッドを閉じる"
+          className="rounded px-2 py-1 text-sm text-slate-600 hover:bg-slate-100"
+        >
+          閉じる
+        </button>
+      </div>
+      <MessageList
+        workspaceId={workspaceId}
+        channelId={channelId}
+        parentId={parentId}
+        query={query}
+        label="返信"
+        header={
+          parent && (
+            <ul
+              aria-label="元のメッセージ"
+              className="mb-2 border-b border-slate-200 pb-2"
+            >
+              <MessageItem
+                message={parent}
+                isMine={parent.author.id === user.id}
+                onChange={(message) =>
+                  applyMessage(queryClient, workspaceId, message, false)
+                }
+              />
+            </ul>
+          )
+        }
+        formLabel="返信を入力"
+        submitLabel="返信する"
+        canSend={canSend}
+      />
+    </aside>
+  );
+}

@@ -2,12 +2,24 @@ import {
   type InfiniteData,
   infiniteQueryOptions,
   type QueryClient,
+  type QueryKey,
 } from "@tanstack/react-query";
 import { request } from "./client";
-import type { Message, MessagePage } from "./types";
+import type { Message, MessagePage, ThreadPage } from "./types";
 import { workspaceKey } from "./workspaces";
 
-type Pages = InfiniteData<MessagePage, unknown>;
+type Pages<Page extends MessagePage> = InfiniteData<Page, unknown>;
+
+const beforeParam = (id: string | undefined) => (id ? `?before=${id}` : "");
+
+/** 50件ずつ、新しいほうから取るための共通の設定 */
+const paging = {
+  initialPageParam: undefined as string | undefined,
+  getNextPageParam: ({ messages, hasMore }: MessagePage) =>
+    hasMore ? messages.at(-1)?.id : undefined,
+  // 変更は配信で1件ずつ反映する。取り直すのは、つなぎ直したときだけ(RealtimeProvider)
+  staleTime: Infinity,
+};
 
 /** 会話。1ページ目が最新で、次のページほど古い */
 export const messagesQuery = (workspaceId: string, channelId: string) =>
@@ -15,20 +27,28 @@ export const messagesQuery = (workspaceId: string, channelId: string) =>
     queryKey: [...workspaceKey(workspaceId), "messages", channelId],
     queryFn: ({ pageParam }) =>
       request<MessagePage>(
-        `/api/channels/${channelId}/messages${pageParam ? `?before=${pageParam}` : ""}`,
+        `/api/channels/${channelId}/messages${beforeParam(pageParam)}`,
       ),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: ({ messages, hasMore }) =>
-      hasMore ? messages.at(-1)?.id : undefined,
-    // 変更は配信で1件ずつ反映する。取り直すのは、つなぎ直したときだけ(RealtimeProvider)
-    staleTime: Infinity,
+    ...paging,
+  });
+
+/** スレッド。元のメッセージと返信。1ページ目が最新 */
+export const threadQuery = (workspaceId: string, parentId: string) =>
+  infiniteQueryOptions({
+    queryKey: [...workspaceKey(workspaceId), "threads", parentId],
+    queryFn: ({ pageParam }) =>
+      request<ThreadPage>(
+        `/api/messages/${parentId}/replies${beforeParam(pageParam)}`,
+      ),
+    ...paging,
   });
 
 export const messagesApi = {
-  create: (channelId: string, body: string) =>
+  /** parentId を渡すと、そのメッセージへの返信になる */
+  create: (channelId: string, body: { body: string; parentId?: string }) =>
     request<Message>(`/api/channels/${channelId}/messages`, {
       method: "POST",
-      body: { body },
+      body,
     }),
   update: (messageId: string, body: string) =>
     request<Message>(`/api/messages/${messageId}`, {
@@ -45,14 +65,15 @@ function newestFirst(a: Message, b: Message): number {
   return a.id < b.id ? 1 : -1;
 }
 
-/** 返事と配信は順番が前後することがある。古い内容で上書きしない */
-function newer(current: Message, next: Message): Message {
-  if (current.isDeleted) return current;
-  if (next.isDeleted) return next;
-  return (next.editedAt ?? "") >= (current.editedAt ?? "") ? next : current;
-}
+/** 返事と配信は順番が前後することがある。変更番号を比べ、古い内容で上書きしない */
+const newer = (current: Message, next: Message): Message =>
+  next.revision >= current.revision ? next : current;
 
-function put(data: Pages, message: Message, isNew: boolean): Pages {
+function put<Page extends MessagePage>(
+  data: Pages<Page>,
+  message: Message,
+  isNew: boolean,
+): Pages<Page> {
   let found = false;
   const pages = data.pages.map((page) => {
     if (!page.messages.some(({ id }) => id === message.id)) return page;
@@ -76,19 +97,26 @@ function put(data: Pages, message: Message, isNew: boolean): Pages {
   };
 }
 
-/**
- * 送信の返事や配信で受け取った1件を、会話に反映する。
- * 同じものを2回受け取っても、二重にはならない。isNew は、新しい投稿のときだけ true。
- */
-export function applyMessage(
-  queryClient: QueryClient,
-  workspaceId: string,
+/** スレッドの上に出す、元のメッセージを変える */
+const putParent = (
+  data: Pages<ThreadPage>,
   message: Message,
-  isNew: boolean,
+): Pages<ThreadPage> => ({
+  ...data,
+  pages: data.pages.map((page) => ({
+    ...page,
+    parent: newer(page.parent, message),
+  })),
+});
+
+/** 覚えているデータを変える。まだ取得していなければ何もしない */
+function change<Page extends MessagePage>(
+  queryClient: QueryClient,
+  queryKey: QueryKey,
+  update: (data: Pages<Page>) => Pages<Page>,
 ): void {
-  const { queryKey } = messagesQuery(workspaceId, message.channelId);
-  queryClient.setQueryData(queryKey, (data) =>
-    data ? put(data, message, isNew) : data,
+  queryClient.setQueryData<Pages<Page>>(queryKey, (data) =>
+    data ? update(data) : data,
   );
   // 取得の途中だと、その結果で上書きされて消える。終わってから、もう一度反映する
   const isFetching = () =>
@@ -97,6 +125,34 @@ export function applyMessage(
   const stop = queryClient.getQueryCache().subscribe(() => {
     if (isFetching()) return;
     stop();
-    applyMessage(queryClient, workspaceId, message, isNew);
+    change(queryClient, queryKey, update);
   });
+}
+
+/**
+ * 送信の返事や配信で受け取った1件を、画面に反映する。返信はスレッドに、それ以外は会話に入れる。
+ * 同じものを2回受け取っても、二重にはならない。isNew は、新しい投稿のときだけ true。
+ */
+export function applyMessage(
+  queryClient: QueryClient,
+  workspaceId: string,
+  message: Message,
+  isNew: boolean,
+): void {
+  if (message.parentId) {
+    const { queryKey } = threadQuery(workspaceId, message.parentId);
+    change<ThreadPage>(queryClient, queryKey, (data) =>
+      put(data, message, isNew),
+    );
+    return;
+  }
+  const { queryKey } = messagesQuery(workspaceId, message.channelId);
+  change<MessagePage>(queryClient, queryKey, (data) =>
+    put(data, message, isNew),
+  );
+  change<ThreadPage>(
+    queryClient,
+    threadQuery(workspaceId, message.id).queryKey,
+    (data) => putParent(data, message),
+  );
 }

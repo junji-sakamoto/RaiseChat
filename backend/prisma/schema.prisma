@@ -112,12 +112,19 @@ model Message {
   channel   Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
   authorId  String    @db.Uuid
   author    User      @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  /// スレッドの元のメッセージ。空なら通常の投稿
+  parentId  String?   @db.Uuid
+  parent    Message?  @relation("Thread", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   Message[] @relation("Thread")
   /// 本文(Markdown)
   body      String
+  /// 変更番号。編集、削除、返信の増減のたびに1増やす。画面は、番号の大きいほうを新しいとみなす
+  revision  Int       @default(0)
   createdAt DateTime  @default(now()) @db.Timestamptz(3)
   editedAt  DateTime? @db.Timestamptz(3)
   deletedAt DateTime? @db.Timestamptz(3)
 
   @@index([channelId, createdAt])
+  @@index([parentId, createdAt])
   @@index([authorId])
 }

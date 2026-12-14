@@ -28,6 +28,13 @@ const post = (user: User, channelId: string, body: string) =>
     cookie: user.cookie,
     body: { body },
   });
+const reply = (user: User, channelId: string, parentId: string) =>
+  t.post(`/api/channels/${channelId}/messages`, {
+    cookie: user.cookie,
+    body: { body: "返信", parentId },
+  });
+const replies = (user: User, messageId: string) =>
+  t.get(`/api/messages/${messageId}/replies`, user.cookie);
 const read = (user: User, channelId: string) =>
   t.get(`/api/channels/${channelId}/messages`, user.cookie);
 const bodies = async (user: User, channelId: string) =>
@@ -139,6 +146,21 @@ describe("会話と権限", () => {
     }
     expect(await dms(owner)).toEqual([]);
     expect(await bodies(sato, id)).toHaveLength(2);
+  });
+
+  it("スレッドも2人だけが使える。相手がキックされると、読めるが返信できない", async () => {
+    const id = await openId(sato, suzuki);
+    const parent = (await post(sato, id, "相談")).body.id as string;
+    expect((await reply(suzuki, id, parent)).status).toBe(201);
+    expect((await replies(sato, parent)).body.messages).toHaveLength(1);
+    for (const user of [owner, outsider]) {
+      expect((await replies(user, parent)).status).toBe(404);
+      expect((await reply(user, id, parent)).status).toBe(404);
+    }
+    await kick(suzuki);
+    expect((await replies(suzuki, parent)).status).toBe(404);
+    expect((await reply(sato, id, parent)).status).toBe(409);
+    expect((await replies(sato, parent)).body.messages).toHaveLength(1);
   });
 
   it("相手がキックされると読めるが送れない。再招待の後に開くと再開する", async () => {

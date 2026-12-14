@@ -9,6 +9,9 @@ export const workspaceNotFound = () =>
 export const channelNotFound = () =>
   new ApiError(404, "NOT_FOUND", "チャンネルが見つかりません");
 
+export const messageNotFound = () =>
+  new ApiError(404, "NOT_FOUND", "メッセージが見つかりません");
+
 const forbidden = () =>
   new ApiError(403, "FORBIDDEN", "この操作を行う権限がありません");
 
@@ -107,11 +110,11 @@ export class PermissionsService {
     return channel;
   }
 
-  /**
-   * 自分のメッセージか。参加していない人には、メッセージがあることも知らせない。
-   * 他人のメッセージは、オーナーでも編集や削除ができない。
-   */
-  async requireMessageAuthor(userId: string, messageId: string): Promise<void> {
+  /** メッセージを読める人か。参加していない人には、メッセージがあることも知らせない */
+  async requireMessageReader(
+    userId: string,
+    messageId: string,
+  ): Promise<{ authorId: string; channelId: string }> {
     const message = await this.prisma.message.findFirst({
       where: {
         id: messageId,
@@ -120,12 +123,16 @@ export class PermissionsService {
           workspace: { members: { some: { userId } } },
         },
       },
-      select: { authorId: true },
+      select: { authorId: true, channelId: true },
     });
-    if (!message) {
-      throw new ApiError(404, "NOT_FOUND", "メッセージが見つかりません");
-    }
-    if (message.authorId !== userId) throw forbidden();
+    if (!message) throw messageNotFound();
+    return message;
+  }
+
+  /** 自分のメッセージか。他人のメッセージは、オーナーでも編集や削除ができない */
+  async requireMessageAuthor(userId: string, messageId: string): Promise<void> {
+    const { authorId } = await this.requireMessageReader(userId, messageId);
+    if (authorId !== userId) throw forbidden();
   }
 
   /** チャンネルを管理できるか。DMは、オーナーでも管理できない */

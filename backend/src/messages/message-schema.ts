@@ -11,11 +11,18 @@ export const messageBodySchema = z
   // データベースに保存できない文字
   .refine((body) => !body.includes("\0"), "使えない文字が含まれています");
 
-/** 送信と編集 */
-export const messageSchema = z.object({ body: messageBodySchema });
+/** 送信。parentId を付けると、そのメッセージへの返信になる */
+export const createMessageSchema = z.object({
+  body: messageBodySchema,
+  parentId: idSchema.optional(),
+});
+
+/** 編集 */
+export const updateMessageSchema = z.object({ body: messageBodySchema });
 
 /** 会話の取得。before のメッセージより古いものを返す */
 export const messagePageSchema = z.object({ before: idSchema.optional() });
 
-export type MessageInput = z.infer<typeof messageSchema>;
+export type CreateMessageInput = z.infer<typeof createMessageSchema>;
+export type UpdateMessageInput = z.infer<typeof updateMessageSchema>;
 export type MessagePageInput = z.infer<typeof messagePageSchema>;

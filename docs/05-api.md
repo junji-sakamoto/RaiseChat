@@ -79,11 +79,11 @@
 
 | メソッド | URL | 内容 | 使える人 | 要件 |
 |---|---|---|---|---|
-| GET | `/api/channels/:channelId/messages` | 会話の取得。新しい順に50件。`?before=メッセージのID` を付けると、それより古い50件 | 参加者 | M-1 |
-| POST | `/api/channels/:channelId/messages` | 送信。`parentId` を付けるとスレッドの返信(フェーズ5) | 参加者 | M-1、M-4 |
+| GET | `/api/channels/:channelId/messages` | 会話の取得。返信は含めない。新しい順に50件。`?before=メッセージのID` を付けると、それより古い50件 | 参加者 | M-1 |
+| POST | `/api/channels/:channelId/messages` | 送信。`parentId` を付けるとスレッドの返信 | 参加者 | M-1、M-4 |
 | PATCH | `/api/messages/:messageId` | 編集 | 投稿者 | M-3 |
 | DELETE | `/api/messages/:messageId` | 削除 | 投稿者 | M-3 |
-| GET | `/api/messages/:messageId/replies` | スレッドの取得 | 参加者 | M-4 |
+| GET | `/api/messages/:messageId/replies` | スレッドの取得。返信を新しい順に50件。`?before=` も使える | 参加者 | M-4 |
 | PUT | `/api/messages/:messageId/reactions/:emoji` | リアクションを付ける | 参加者 | M-7 |
 | DELETE | `/api/messages/:messageId/reactions/:emoji` | リアクションを外す | 参加者 | M-7 |
 | POST | `/api/channels/:channelId/attachments` | ファイルのアップロード | 参加者 | M-6 |
@@ -91,6 +91,8 @@
 | GET | `/api/workspaces/:workspaceId/search?q=` | 検索 | メンバー | M-9 |
 
 会話の取得は `{ "messages": [...], "hasMore": true }` を返す。`hasMore` は、さらに古いものがあるか。続きは件数ではなくメッセージのIDで指定するため、読んでいる間に投稿が増えても、抜けや重複が起きない。
+
+スレッドの取得は、これに元のメッセージ `parent` を加えて返す。メッセージには、返信の件数 `replyCount` と、変更番号 `revision` が入る。元のメッセージが別のチャンネルにあるときは404、返信への返信は409。元のメッセージが削除されていても返信できる。
 
 送信、編集、削除は、変わった後のメッセージを返す。編集と削除では、参加していない人に、メッセージが存在しないときと同じ404を返す。他人のメッセージの編集と削除は403、削除済みのものは409。
 
@@ -104,7 +106,7 @@
 |---|---|---|
 | `ready` | 接続した本人 | 接続し、部屋に入り終わった。画面はデータを取り直す |
 | `message:created` | channel | 投稿、返信 |
-| `message:updated` | channel | 編集 |
+| `message:updated` | channel | 編集、返信の件数の変化 |
 | `message:deleted` | channel | 削除 |
 | `reaction:updated` | channel | リアクションの追加、取り消し |
 | `mention:created` | user | 自分へのメンション |

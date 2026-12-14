@@ -11,18 +11,21 @@ const time = new Intl.DateTimeFormat("ja-JP", {
   minute: "2-digit",
 });
 
-/** メッセージ1件。編集と削除は、自分のものにだけ表示する(権限はサーバーでも確認する) */
+/** メッセージ1件。会話とスレッドで共通。編集と削除は、自分のものにだけ表示する(権限はサーバーでも確認する) */
 export const MessageItem = memo(function MessageItem({
   message,
   isMine,
   onChange,
+  onOpenThread,
 }: {
   message: Message;
   isMine: boolean;
   /** 編集や削除の結果を、会話に反映する */
   onChange: (message: Message) => void;
+  /** 渡すと、返信のボタンと件数を表示する */
+  onOpenThread?: (messageId: string) => void;
 }) {
-  const { author, body, createdAt, editedAt, isDeleted } = message;
+  const { author, body, createdAt, editedAt, isDeleted, replyCount } = message;
   const [mode, setMode] = useState<"edit" | "delete">();
   const close = () => setMode(undefined);
   const button =
@@ -68,20 +71,48 @@ export const MessageItem = memo(function MessageItem({
         ) : (
           <MessageBody body={body} />
         )}
-      </div>
-      {isMine && !isDeleted && mode !== "edit" && (
-        // マウスを重ねられない端末では、いつも表示する
-        <div className="absolute top-1 right-4 flex gap-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
-          <button type="button" onClick={() => setMode("edit")} className={button}>
-            編集
-          </button>
+        {/* 元のメッセージが削除されても、返信は読める */}
+        {onOpenThread && replyCount > 0 && (
           <button
             type="button"
-            onClick={() => setMode("delete")}
-            className={`${button} text-red-700`}
+            onClick={() => onOpenThread(message.id)}
+            className="mt-1 rounded px-1 text-sm text-blue-700 hover:underline"
           >
-            削除
+            <span aria-hidden="true">💬 </span>
+            {replyCount}件の返信
           </button>
+        )}
+      </div>
+      {(isMine || onOpenThread) && !isDeleted && mode !== "edit" && (
+        // マウスを重ねられない端末では、いつも表示する
+        <div className="absolute top-1 right-4 flex gap-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
+          {onOpenThread && (
+            <button
+              type="button"
+              onClick={() => onOpenThread(message.id)}
+              className={button}
+            >
+              返信
+            </button>
+          )}
+          {isMine && (
+            <>
+              <button
+                type="button"
+                onClick={() => setMode("edit")}
+                className={button}
+              >
+                編集
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode("delete")}
+                className={`${button} text-red-700`}
+              >
+                削除
+              </button>
+            </>
+          )}
         </div>
       )}
       {mode === "delete" && !isDeleted && (

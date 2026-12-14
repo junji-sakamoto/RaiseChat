@@ -1,5 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type { Message, MessagePage } from "../../src/common/api-types.js";
+import type {
+  Message,
+  MessagePage,
+  ThreadPage,
+} from "../../src/common/api-types.js";
 import { connectReady } from "../support/socket.js";
 import { login, startTestApp, type TestApp } from "../support/test-app.js";
 
@@ -41,6 +45,23 @@ const edit = (user: User | undefined, id: string, body: unknown) =>
   t.patch(`/api/messages/${id}`, { cookie: user?.cookie, body: { body } });
 const remove = (user: User | undefined, id: string) =>
   t.delete(`/api/messages/${id}`, user?.cookie);
+const reply = (user: User | undefined, parent: Message, body: string) =>
+  t.post(`/api/channels/${parent.channelId}/messages`, {
+    cookie: user?.cookie,
+    body: { body, parentId: parent.id },
+  });
+const sendReply = async (user: User, parent: Message, body: string) => {
+  const response = await reply(user, parent, body);
+  expect(response.status).toBe(201);
+  return response.body as Message;
+};
+const replies = (user: User | undefined, id: string, before?: string) =>
+  t.get(
+    `/api/messages/${id}/replies${before ? `?before=${before}` : ""}`,
+    user?.cookie,
+  );
+const thread = async (user: User, id: string) =>
+  (await replies(user, id)).body as ThreadPage;
 const kick = (user: User) =>
   t.delete(
     `/api/workspaces/${workspaceId}/members/${user.userId}`,
@@ -189,7 +210,139 @@ describe("編集と削除", () => {
   });
 });
 
+describe("スレッド", () => {
+  it("返信は元のメッセージの下に入り、会話には件数だけが出る", async () => {
+    const parent = await send(owner, general, "相談です");
+    expect(parent).toMatchObject({ parentId: null, replyCount: 0 });
+    const first = await sendReply(member, parent, "はい");
+    expect(first).toMatchObject({ parentId: parent.id, replyCount: 0 });
+    const second = await sendReply(owner, parent, "では");
+
+    const found = await thread(member, parent.id);
+    expect(found.messages).toEqual([second, first]);
+    expect(found.hasMore).toBe(false);
+    expect(found.parent).toMatchObject({ id: parent.id, replyCount: 2 });
+    expect((await page(member, general)).messages).toEqual([found.parent]);
+  });
+
+  it("返信を削除すると件数が減る。編集では変わらない", async () => {
+    const parent = await send(owner, general, "a");
+    const { id } = await sendReply(member, parent, "b");
+    await sendReply(member, parent, "c");
+    await edit(member, id, "d");
+    expect((await thread(owner, parent.id)).parent.replyCount).toBe(2);
+    await remove(member, id);
+    const found = await thread(owner, parent.id);
+    expect(found.parent.replyCount).toBe(1);
+    expect(found.messages).toMatchObject([
+      { body: "c" },
+      { body: "", isDeleted: true },
+    ]);
+  });
+
+  it("元のメッセージを削除しても返信は残り、続けられる", async () => {
+    const parent = await send(owner, general, "a");
+    await sendReply(member, parent, "b");
+    await remove(owner, parent.id);
+    await sendReply(owner, parent, "c");
+    const found = await thread(member, parent.id);
+    expect(found.parent).toMatchObject({
+      body: "",
+      isDeleted: true,
+      replyCount: 2,
+    });
+    expect(found.messages.map(({ body }) => body)).toEqual(["c", "b"]);
+  });
+
+  it("返信への返信と、別のチャンネルのメッセージへの返信を断る", async () => {
+    const parent = await send(owner, general, "a");
+    const child = await sendReply(owner, parent, "b");
+    expect((await reply(owner, child, "c")).status).toBe(409);
+    expect((await replies(owner, child.id)).status).toBe(404);
+
+    const elsewhere = { ...parent, channelId: secret };
+    expect((await reply(owner, elsewhere, "c")).status).toBe(404);
+    expect((await reply(owner, { ...parent, id: UNKNOWN_ID }, "c")).status).toBe(
+      404,
+    );
+    expect((await reply(owner, { ...parent, id: "abc" }, "c")).status).toBe(400);
+    expect(await t.db.message.count()).toBe(2);
+  });
+
+  it("50件ずつ読める。続きの位置に、スレッドの外のメッセージは使えない", async () => {
+    const parent = await send(owner, general, "a");
+    await t.db.message.createMany({
+      data: Array.from({ length: 60 }, (_, i) => ({
+        channelId: general,
+        authorId: owner.userId,
+        parentId: parent.id,
+        body: String(i),
+        createdAt: new Date(Date.UTC(2026, 0, 1, 0, i)),
+      })),
+    });
+    const latest = await thread(owner, parent.id);
+    expect(latest.hasMore).toBe(true);
+    expect(latest.messages).toHaveLength(50);
+    const last = latest.messages.at(-1)?.id;
+    const older = (await replies(owner, parent.id, last)).body as ThreadPage;
+    expect(older.hasMore).toBe(false);
+    expect(older.messages.map(({ body }) => body)).toEqual(
+      Array.from({ length: 10 }, (_, i) => String(9 - i)),
+    );
+    expect((await replies(owner, parent.id, parent.id)).status).toBe(404);
+    expect((await list(owner, general, last)).status).toBe(404);
+  });
+
+  it("同時に返信や削除をしても、番号が一番大きい配信の件数が正しい", async () => {
+    const a = await connectReady(t.url, owner.cookie);
+    const parent = await send(owner, general, "a");
+    const old = await Promise.all(
+      Array.from({ length: 4 }, () => sendReply(member, parent, "前")),
+    );
+    await Promise.all([
+      ...Array.from({ length: 6 }, () => sendReply(owner, parent, "後")),
+      ...old.map(({ id }) => remove(member, id)),
+    ]);
+    const updates = () =>
+      a.events
+        .filter(([name]) => name === "message:updated")
+        .map(([, data]) => (data as { message: Message }).message);
+    await expect.poll(updates).toHaveLength(14);
+    const newest = updates().toSorted((x, y) => y.revision - x.revision)[0];
+    expect(newest).toMatchObject({ id: parent.id, revision: 14, replyCount: 6 });
+    expect((await thread(owner, parent.id)).parent).toEqual(newest);
+    a.socket.disconnect();
+  });
+});
+
 describe("権限", () => {
+  it("参加していない人は、スレッドを読むことも返信することもできない", async () => {
+    const inGeneral = await send(owner, general, "a");
+    const inOpen = await send(owner, open, "a");
+    const inSecret = await send(owner, secret, "a");
+    expect((await replies(undefined, inGeneral.id)).status).toBe(401);
+    expect((await reply(undefined, inGeneral, "b")).status).toBe(401);
+
+    // メッセージのIDを知っていても、存在しないときと同じ返事をする
+    const unknown = await replies(member, UNKNOWN_ID);
+    expect(unknown.status).toBe(404);
+    const refuse = async (user: User, parent: Message, status: number) => {
+      const response = await replies(user, parent.id);
+      expect(response.status).toBe(404);
+      expect(response.body).toEqual(unknown.body);
+      expect((await reply(user, parent, "b")).status).toBe(status);
+    };
+    await refuse(member, inOpen, 403);
+    await refuse(member, inSecret, 404);
+    await refuse(outsider, inGeneral, 404);
+    await kick(member);
+    await refuse(member, inGeneral, 404);
+    // 参加しているチャンネルを経由しても、別のチャンネルには返信できない
+    const bypass = { ...inSecret, channelId: general };
+    expect((await reply(owner, bypass, "b")).status).toBe(404);
+    expect(await t.db.message.count()).toBe(3);
+  });
+
   it("ログインしていないと、どれも使えない", async () => {
     const { id } = await send(owner, general, "a");
     for (const response of [
@@ -274,6 +427,27 @@ describe("配信", () => {
     await expect.poll(() => a.events).toHaveLength(4);
     expect(c.events).toEqual([]);
     for (const { socket } of [a, b, c]) socket.disconnect();
+  });
+
+  it("返信すると、返信と、件数の変わった元のメッセージが、参加者だけに届く", async () => {
+    const inSecret = await send(owner, secret, "ないしょ");
+    const parent = await send(owner, general, "a");
+    const b = await connectReady(t.url, member.cookie);
+    await sendReply(owner, inSecret, "ないしょの返信");
+    const child = await sendReply(owner, parent, "b");
+    const before = (await thread(owner, parent.id)).parent;
+    const deleted = (await remove(owner, child.id)).body;
+    const after = (await thread(owner, parent.id)).parent;
+    expect([before.replyCount, after.replyCount]).toEqual([1, 0]);
+    await expect
+      .poll(() => b.events)
+      .toEqual([
+        ["message:created", { workspaceId, message: child }],
+        ["message:updated", { workspaceId, message: before }],
+        ["message:deleted", { workspaceId, message: deleted }],
+        ["message:updated", { workspaceId, message: after }],
+      ]);
+    b.socket.disconnect();
   });
 
   it("キックされた人には、その後のメッセージが届かない", async () => {
