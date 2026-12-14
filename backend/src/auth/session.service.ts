@@ -13,15 +13,17 @@ const CACHE_MS = 60 * 1000;
 const REVOKED = "revoked";
 const REVOKED_MS = 2 * CACHE_MS;
 
-export type Session = { id: string; user: Me };
+/** expiresAt はログインの期限(ミリ秒) */
+export type Session = { id: string; user: Me; expiresAt: number };
 
 // 元の文字列が十分に長くランダムなので、速いSHA-256で足りる
 function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-// Cookieの文字列そのものは、Redisにも入れない
-const cacheKey = (tokenHash: string) => `session:${tokenHash}`;
+// Cookieの文字列そのものは、Redisにも入れない。
+// Sessionの形を変えたら番号も変え、前の形で覚えた分を読まないようにする
+const cacheKey = (tokenHash: string) => `session2:${tokenHash}`;
 
 @Injectable()
 export class SessionService {
@@ -73,9 +75,9 @@ export class SessionService {
     });
     if (!found) return null;
 
-    const { expiresAt, ...session } = found;
+    const session: Session = { ...found, expiresAt: found.expiresAt.getTime() };
     // ログインの期限を過ぎてまで覚えておかない
-    const cacheMs = Math.min(CACHE_MS, expiresAt.getTime() - Date.now());
+    const cacheMs = Math.min(CACHE_MS, session.expiresAt - Date.now());
     if (cacheMs > 0) {
       // NXは「まだないときだけ書く」。確認の途中でログアウトされても、その印を上書きしない
       await this.redis.attempt((redis) =>
@@ -83,6 +85,14 @@ export class SessionService {
       );
     }
     return session;
+  }
+
+  /** 今もログイン中かを、覚えている結果を使わずデータベースで確かめる */
+  async isActive(id: string): Promise<boolean> {
+    const count = await this.prisma.session.count({
+      where: { id, expiresAt: { gt: new Date() } },
+    });
+    return count > 0;
   }
 
   /** ログイン状態を消す。先にデータベースから消し、覚えていた分を無効の印で上書きする */

@@ -23,7 +23,7 @@
 | 401 | ログインしていない |
 | 403 | 権限がない |
 | 404 | 存在しない。存在を知らせたくない場合(未参加のプライベートチャンネルなど)も含む |
-| 409 | 重複している |
+| 409 | 重複している。今の状態ではできない(オーナー自身のキックなど) |
 | 413 | 送信されたデータやファイルが大きすぎる |
 | 429 | 試行回数が多すぎる |
 
@@ -47,6 +47,8 @@
 
 ### ワークスペース
 
+メンバーでない人には、ワークスペースが存在しないときと同じ404を返す。メンバーがオーナー専用の操作をすると403を返す。
+
 | メソッド | URL | 内容 | 使える人 | 要件 |
 |---|---|---|---|---|
 | GET | `/api/workspaces` | 所属先の一覧 | ログイン中の人 | W-1 |
@@ -59,7 +61,7 @@
 
 | メソッド | URL | 内容 | 使える人 | 要件 |
 |---|---|---|---|---|
-| GET | `/api/workspaces/:workspaceId/channels` | 参加中のチャンネルとDM、未読とメンションの件数 | メンバー | N-1、N-2 |
+| GET | `/api/workspaces/:workspaceId/channels` | 参加中のチャンネルとDM。未読とメンションの件数はフェーズ6で追加 | メンバー | N-1、N-2 |
 | GET | `/api/workspaces/:workspaceId/channels/browse` | パブリックチャンネルの一覧 | メンバー | W-2 |
 | POST | `/api/workspaces/:workspaceId/channels` | 作成 | オーナー | O-3 |
 | DELETE | `/api/channels/:channelId` | 削除 | オーナー | O-3 |
@@ -88,10 +90,11 @@
 
 ## 3. Socket.IOのイベント
 
-すべてサーバーからブラウザへの一方向。接続時はCookieでログインを、`Origin` ヘッダーで接続元のサイトを確認する。ログアウトすると、そのログインの接続は切れる。
+すべてサーバーからブラウザへの一方向。接続時はCookieでログインを、`Origin` ヘッダーで接続元のサイトを確認する。ログアウトや期限切れで、そのログインの接続は切れる。
 
 | イベント | 届く部屋 | きっかけ |
 |---|---|---|
+| `ready` | 接続した本人 | 接続し、部屋に入り終わった。画面はデータを取り直す |
 | `message:created` | channel | 投稿、返信 |
 | `message:updated` | channel | 編集 |
 | `message:deleted` | channel | 削除 |
@@ -100,7 +103,7 @@
 | `channel:created` | workspace | パブリックチャンネルの作成 |
 | `channel:joined` | user | 自分が参加、招待された。新しいDMが始まった |
 | `channel:deleted` | パブリックは workspace、プライベートは channel | チャンネルの削除 |
-| `workspace:joined` | user | 自分が招待された |
+| `workspace:joined` | user | 自分が招待された、作成した |
 | `workspace:removed` | user | 自分がキックされた |
 | `workspace:members-changed` | workspace | メンバーの増減 |
 | `user:updated` | workspace | プロフィールの変更 |

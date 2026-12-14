@@ -29,6 +29,7 @@ export async function startTestApp() {
     redis,
     url,
     async reset() {
+      await db.workspace.deleteMany();
       await db.user.deleteMany();
       await redis.attempt((client) => client.flushdb());
     },
@@ -46,17 +47,21 @@ export async function startTestApp() {
       if (cookie) test.set("Cookie", cookie);
       return body === undefined ? test : test.send(body as object);
     },
+    delete(path: string, cookie?: string) {
+      const test = request(url).delete(path).set("Origin", url);
+      return cookie ? test.set("Cookie", cookie) : test;
+    },
   };
 }
 
 export type TestApp = Awaited<ReturnType<typeof startTestApp>>;
 
 /** 画面を通さずにログイン状態を作る */
-export async function login(t: TestApp) {
+export async function login(t: TestApp, loginId = "tanaka") {
   const user = await t.db.user.upsert({
-    where: { loginId: "tanaka" },
+    where: { loginId },
     update: {},
-    create: { loginId: "tanaka", displayName: "tanaka", passwordHash: "-" },
+    create: { loginId, displayName: loginId, passwordHash: "-" },
   });
   const token = await t.app.get(SessionService).create(user.id);
   return { userId: user.id, token, cookie: `raisechat_session=${token}` };

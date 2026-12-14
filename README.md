@@ -8,7 +8,7 @@ Slack風のチームチャットアプリです。ワークスペースの中に
 
 しばらく使われていないと停止するため、最初の表示に約1分かかることがあります。
 
-> **現在の状況**: 新規登録、ログイン、ログアウトができます。チャット機能はこれから実装します。進捗は [docs/06-tasks.md](docs/06-tasks.md) を参照してください。
+> **現在の状況**: 新規登録、ログイン、ワークスペースの作成、メンバーの招待とキックができます。チャンネルの作成とメッセージはこれから実装します。進捗は [docs/06-tasks.md](docs/06-tasks.md) を参照してください。
 
 ## 作成する機能
 
@@ -35,7 +35,7 @@ Slack風のチームチャットアプリです。ワークスペースの中に
 
 ## 使用技術
 
-言語はTypeScriptで統一しています。バージョンは2026年12月12日時点で実際に使っているものです。ライブラリの正確な版は、`frontend` と `backend` それぞれの `package.json` と `package-lock.json` で固定しています。
+言語はTypeScriptで統一しています。バージョンは2026年12月14日時点で実際に使っているものです。ライブラリの正確な版は、`frontend` と `backend` それぞれの `package.json` と `package-lock.json` で固定しています。
 
 ### 実行環境
 
@@ -53,6 +53,8 @@ Slack風のチームチャットアプリです。ワークスペースの中に
 |---|---|---|---|
 | React | `react`、`react-dom` | 19.3.1 | 画面の部品 |
 | React Router | `react-router` | 8.5.4 | URLと画面の対応 |
+| TanStack Query | `@tanstack/react-query` | 5.108.7 | 取得したデータの保持と更新 |
+| Socket.IO | `socket.io-client` | 4.8.4 | 配信の受け取り |
 | Zod | `zod` | 4.6.7 | 入力の検証 |
 | Vite | `vite`、`@vitejs/plugin-react` | 8.4.2、6.3.1 | 開発用の起動とビルド |
 | Tailwind CSS | `tailwindcss`、`@tailwindcss/vite` | 4.3.5 | 見た目の指定 |
@@ -98,8 +100,6 @@ Slack風のチームチャットアプリです。ワークスペースの中に
 
 | 技術 | 用途 | 時期 |
 |---|---|---|
-| TanStack Query | 画面側のデータ管理 | フェーズ3 |
-| socket.io-client(画面側) | 配信の受け取り | フェーズ3 |
 | react-markdown、remark-gfm | Markdownの表示 | フェーズ4 |
 | Playwright | 画面操作の自動テスト | フェーズ4 |
 | Supabaseのファイル保存 | 公開時の画像、動画の保存 | フェーズ7 |

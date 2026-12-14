@@ -18,3 +18,28 @@ export type Me = {
   statusEmoji: string | null;
   statusText: string | null;
 };
+
+export type WorkspaceSummary = {
+  id: string;
+  name: string;
+  /** 自分がオーナーか */
+  isOwner: boolean;
+};
+
+export type WorkspaceMember = {
+  id: string;
+  loginId: string;
+  displayName: string;
+  statusEmoji: string | null;
+  statusText: string | null;
+  isOwner: boolean;
+};
+
+export type ChannelSummary = {
+  id: string;
+  /** DMでは空 */
+  name: string | null;
+  type: "PUBLIC" | "PRIVATE" | "DM";
+  /** 自動で作られる general だけ true */
+  isDefault: boolean;
+};

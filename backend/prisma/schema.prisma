@@ -14,16 +14,19 @@ datasource db {
 }
 
 model User {
-  id           String    @id @default(uuid(7)) @db.Uuid
+  id               String            @id @default(uuid(7)) @db.Uuid
   /// ログインとメンションに使うID。変更できない
-  loginId      String    @unique
-  passwordHash String
-  displayName  String
-  avatarKey    String?
-  statusEmoji  String?
-  statusText   String?
-  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
-  sessions     Session[]
+  loginId          String            @unique
+  passwordHash     String
+  displayName      String
+  avatarKey        String?
+  statusEmoji      String?
+  statusText       String?
+  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
+  sessions         Session[]
+  ownedWorkspaces  Workspace[]
+  workspaceMembers WorkspaceMember[]
+  channelMembers   ChannelMember[]
 }
 
 model Session {
@@ -35,5 +38,64 @@ model Session {
   expiresAt DateTime @db.Timestamptz(3)
   createdAt DateTime @default(now()) @db.Timestamptz(3)
 
+  @@index([userId])
+}
+
+model Workspace {
+  id        String            @id @default(uuid(7)) @db.Uuid
+  name      String
+  ownerId   String            @db.Uuid
+  owner     User              @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  createdAt DateTime          @default(now()) @db.Timestamptz(3)
+  members   WorkspaceMember[]
+  channels  Channel[]
+
+  @@index([ownerId])
+}
+
+/// 所属。オーナーも登録する。キックすると行を消す
+model WorkspaceMember {
+  workspaceId String    @db.Uuid
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId      String    @db.Uuid
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@id([workspaceId, userId])
+  @@index([userId])
+}
+
+enum ChannelType {
+  PUBLIC
+  PRIVATE
+  DM
+}
+
+model Channel {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  workspaceId String          @db.Uuid
+  workspace   Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  type        ChannelType
+  /// DMでは空
+  name        String?
+  /// 自動で作られる general だけ true。削除できない
+  isDefault   Boolean         @default(false)
+  createdAt   DateTime        @default(now()) @db.Timestamptz(3)
+  members     ChannelMember[]
+
+  @@unique([workspaceId, name])
+}
+
+/// チャンネルの参加
+model ChannelMember {
+  channelId  String   @db.Uuid
+  channel    Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  userId     String   @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// 最後に読んだ日時。未読の計算に使う
+  lastReadAt DateTime @default(now()) @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([channelId, userId])
   @@index([userId])
 }

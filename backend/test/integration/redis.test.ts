@@ -13,9 +13,10 @@ import { SessionService } from "../../src/auth/session.service.js";
 import {
   RealtimeGateway,
   userRoom,
+  workspaceRoom,
 } from "../../src/realtime/realtime.gateway.js";
 import { startRedisProxy } from "../support/redis-proxy.js";
-import { nextEvent, tryConnect } from "../support/socket.js";
+import { connectReady, nextEvent, tryConnect } from "../support/socket.js";
 import {
   cookieFrom,
   login,
@@ -31,7 +32,33 @@ const getMe = async (t: TestApp, cookie: string) =>
 const signIn = async (t: TestApp, body: unknown) =>
   (await t.post("/api/auth/login", { body })).status;
 
-// 本物のイベントはフェーズ3から作るため、テスト用の名前で送る
+/** 招待とキックで、相手が部屋に出入りすることを確かめる。つなぐ先は別のサーバーでもよい */
+async function checkKick(t: TestApp, connectedTo: TestApp) {
+  const owner = await login(t, "owner");
+  const member = await login(t, "member");
+  const created = await t.post("/api/workspaces", {
+    cookie: owner.cookie,
+    body: { name: "開発" },
+  });
+  const workspaceId = created.body.id as string;
+  const members = `/api/workspaces/${workspaceId}/members`;
+  const { socket } = await connectReady(connectedTo.url, member.cookie);
+  const { adapter } = connectedTo.app.get(RealtimeGateway).server.sockets;
+  const size = () => adapter.rooms.get(workspaceRoom(workspaceId))?.size ?? 0;
+
+  await t.post(members, {
+    cookie: owner.cookie,
+    body: { loginId: "member" },
+  });
+  await vi.waitFor(() => expect(size()).toBe(1));
+  const removed = nextEvent(socket, "workspace:removed");
+  await t.delete(`${members}/${member.userId}`, owner.cookie);
+  expect(await removed).toEqual({ workspaceId });
+  await vi.waitFor(() => expect(size()).toBe(0));
+  socket.disconnect();
+}
+
+// 配信の仕組みだけを確かめるため、テスト用の名前で送る
 function emit(t: TestApp, userId: string, value: string) {
   const { server } = t.app.get(RealtimeGateway);
   (server.to(userRoom(userId)) as unknown as {
@@ -73,6 +100,10 @@ describe("サーバーが2台のとき", () => {
     await a.post("/api/auth/logout", { cookie });
     await disconnected;
     expect(await getMe(b, cookie)).toBe(401);
+  });
+
+  it("片方でキックすると、もう片方につないだ人も部屋から外れる", async () => {
+    await checkKick(a, b);
   });
 
   it("2回目のログイン確認は、データベースを見ない", async () => {
@@ -180,6 +211,8 @@ describe("Redisを使えないとき", () => {
     expect(await signIn(t, account)).toBe(200);
     for (let i = 0; i < 5; i++) expect(await signIn(t, wrong)).toBe(401);
     expect(await signIn(t, wrong)).toBe(429);
+
+    await checkKick(t, t);
   }
 
   it("設定がなくても動く", async () => {

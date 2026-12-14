@@ -1,36 +1,13 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createMemoryRouter, RouterProvider } from "react-router";
-import { expect, it, vi } from "vitest";
-import { AuthProvider } from "./auth/AuthProvider";
-import { routes } from "./router";
+import { expect, it } from "vitest";
+import { me, open } from "./test/open";
 
-const me = {
-  id: "1",
-  loginId: "tanaka",
-  displayName: "田中",
-  statusEmoji: null,
-  statusText: null,
-};
 const unauthorized = () =>
   Response.json(
     { error: { code: "UNAUTHORIZED", message: "ログインしてください" } },
     { status: 401 },
   );
-
-/** バックエンドの返事を決めて、指定したURLの画面を開く */
-function open(path: string, reply: (url: string) => Response) {
-  const fetchMock = vi.fn(async (url: string) => reply(url));
-  vi.stubGlobal("fetch", fetchMock);
-  render(
-    <AuthProvider>
-      <RouterProvider
-        router={createMemoryRouter(routes, { initialEntries: [path] })}
-      />
-    </AuthProvider>,
-  );
-  return fetchMock;
-}
 
 it.each(["/", "/workspaces"])(
   "未ログインで %s を開くと、ログイン画面へ移動する",
@@ -45,7 +22,7 @@ it.each(["/", "/workspaces"])(
 it.each(["/", "/login", "/register"])(
   "ログイン中に %s を開くと、ワークスペースへ移動する",
   async (path) => {
-    open(path, () => Response.json(me));
+    open(path, (url) => Response.json(url === "/api/me" ? me : []));
     expect(await screen.findByText(/田中\(@tanaka\)/)).toBeInTheDocument();
   },
 );

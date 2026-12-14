@@ -1,9 +1,12 @@
 import { Navigate, type RouteObject } from "react-router";
 import { GuestOnly, RequireAuth } from "./auth/guards";
+import { ChannelPage } from "./pages/ChannelPage";
 import { LoginPage } from "./pages/LoginPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { WorkspacesPage } from "./pages/WorkspacesPage";
+import { SignedInLayout } from "./realtime/SignedInLayout";
+import { WorkspaceLayout } from "./workspaces/WorkspaceLayout";
 
 /** URLと画面の対応(docs/02-screens.md) */
 export const routes: RouteObject[] = [
@@ -18,7 +21,22 @@ export const routes: RouteObject[] = [
   },
   {
     element: <RequireAuth />,
-    children: [{ path: "/workspaces", element: <WorkspacesPage /> }],
+    children: [
+      {
+        element: <SignedInLayout />,
+        children: [
+          { path: "/workspaces", element: <WorkspacesPage /> },
+          {
+            path: "/w/:workspaceId",
+            element: <WorkspaceLayout />,
+            children: [
+              { index: true, element: <ChannelPage /> },
+              { path: "c/:channelId", element: <ChannelPage /> },
+            ],
+          },
+        ],
+      },
+    ],
   },
   { path: "*", element: <NotFoundPage /> },
 ];

@@ -1,13 +1,10 @@
 import { Injectable } from "@nestjs/common";
 import { ApiError } from "../common/api-error.js";
+import { isUniqueViolation } from "../common/prisma-errors.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import type { LoginInput, RegisterInput } from "./auth-schema.js";
 import { hashPassword, verifyPassword } from "./password.js";
 import { RateLimitService } from "./rate-limit.service.js";
-
-function isUniqueViolation(error: unknown): boolean {
-  return error instanceof Error && "code" in error && error.code === "P2002";
-}
 
 @Injectable()
 export class AuthService {
