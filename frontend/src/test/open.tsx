@@ -12,7 +12,10 @@ export const me = {
   statusText: null,
 };
 
-type Reply = (url: string, options: RequestInit) => Response;
+type Reply = (
+  url: string,
+  options: RequestInit,
+) => Response | Promise<Response>;
 
 /** バックエンドの返事を決めて、指定したURLの画面を開く */
 export function open(path: string, reply: Reply) {

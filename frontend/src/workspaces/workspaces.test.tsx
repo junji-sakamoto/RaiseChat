@@ -25,6 +25,9 @@ beforeEach(() => {
 /** 上の値を返すだけの、仮のバックエンド */
 function reply(url: string, { method }: RequestInit): Response {
   if (url === "/api/me") return Response.json(me);
+  if (url.endsWith("/messages")) {
+    return Response.json({ messages: [], hasMore: false });
+  }
   if (url === "/api/workspaces" && method === "POST") {
     const created = { id: "c", name: "新規", isOwner: true };
     workspaces.push(created);

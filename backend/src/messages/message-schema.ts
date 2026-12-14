@@ -1,0 +1,21 @@
+import { z } from "zod";
+import { idSchema } from "../common/id-schema.js";
+
+// frontend/src/messages/message-schema.ts にも同じルールがある。変えたら両方を直す
+
+/** メッセージの本文(要件 M-1)。字下げにも意味があるため、前後の空白は削らない */
+export const messageBodySchema = z
+  .string()
+  .max(4000, "4,000文字以内で入力してください")
+  .refine((body) => body.trim() !== "", "メッセージを入力してください")
+  // データベースに保存できない文字
+  .refine((body) => !body.includes("\0"), "使えない文字が含まれています");
+
+/** 送信と編集 */
+export const messageSchema = z.object({ body: messageBodySchema });
+
+/** 会話の取得。before のメッセージより古いものを返す */
+export const messagePageSchema = z.object({ before: idSchema.optional() });
+
+export type MessageInput = z.infer<typeof messageSchema>;
+export type MessagePageInput = z.infer<typeof messagePageSchema>;

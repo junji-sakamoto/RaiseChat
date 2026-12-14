@@ -77,8 +77,8 @@
 
 | メソッド | URL | 内容 | 使える人 | 要件 |
 |---|---|---|---|---|
-| GET | `/api/channels/:channelId/messages` | 会話の取得。新しい順に50件ずつ | 参加者 | M-1 |
-| POST | `/api/channels/:channelId/messages` | 送信。`parentId` を付けるとスレッドの返信 | 参加者 | M-1、M-4 |
+| GET | `/api/channels/:channelId/messages` | 会話の取得。新しい順に50件。`?before=メッセージのID` を付けると、それより古い50件 | 参加者 | M-1 |
+| POST | `/api/channels/:channelId/messages` | 送信。`parentId` を付けるとスレッドの返信(フェーズ5) | 参加者 | M-1、M-4 |
 | PATCH | `/api/messages/:messageId` | 編集 | 投稿者 | M-3 |
 | DELETE | `/api/messages/:messageId` | 削除 | 投稿者 | M-3 |
 | GET | `/api/messages/:messageId/replies` | スレッドの取得 | 参加者 | M-4 |
@@ -87,6 +87,10 @@
 | POST | `/api/channels/:channelId/attachments` | ファイルのアップロード | 参加者 | M-6 |
 | GET | `/api/attachments/:attachmentId` | ファイルの表示 | 参加者 | M-6 |
 | GET | `/api/workspaces/:workspaceId/search?q=` | 検索 | メンバー | M-9 |
+
+会話の取得は `{ "messages": [...], "hasMore": true }` を返す。`hasMore` は、さらに古いものがあるか。続きは件数ではなくメッセージのIDで指定するため、読んでいる間に投稿が増えても、抜けや重複が起きない。
+
+送信、編集、削除は、変わった後のメッセージを返す。編集と削除では、参加していない人に、メッセージが存在しないときと同じ404を返す。他人のメッセージの編集と削除は403、削除済みのものは409。
 
 添付つきの送信は2段階で行う。先にファイルをアップロードしてIDを受け取り、送信時に `attachmentIds` として渡す。送信前のファイルは、アップロードした本人だけが開ける。
 
@@ -110,3 +114,5 @@
 | `workspace:removed` | user | 自分がキックされた |
 | `workspace:members-changed` | workspace | メンバーの増減 |
 | `user:updated` | workspace | プロフィールの変更 |
+
+`message:` で始まるイベントには、変わった後のメッセージ全体(`{ workspaceId, message }`)が入る。ほかのイベントは、どこが変わったかだけを知らせる。

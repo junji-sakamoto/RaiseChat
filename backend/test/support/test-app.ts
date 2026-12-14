@@ -47,6 +47,11 @@ export async function startTestApp() {
       if (cookie) test.set("Cookie", cookie);
       return body === undefined ? test : test.send(body as object);
     },
+    patch(path: string, options: { body: unknown; cookie?: string }) {
+      const test = request(url).patch(path).set("Origin", url);
+      if (options.cookie) test.set("Cookie", options.cookie);
+      return test.send(options.body as object);
+    },
     delete(path: string, cookie?: string) {
       const test = request(url).delete(path).set("Origin", url);
       return cookie ? test.set("Cookie", cookie) : test;

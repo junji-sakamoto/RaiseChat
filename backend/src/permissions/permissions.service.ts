@@ -85,6 +85,27 @@ export class PermissionsService {
     return channel;
   }
 
+  /**
+   * 自分のメッセージか。参加していない人には、メッセージがあることも知らせない。
+   * 他人のメッセージは、オーナーでも編集や削除ができない。
+   */
+  async requireMessageAuthor(userId: string, messageId: string): Promise<void> {
+    const message = await this.prisma.message.findFirst({
+      where: {
+        id: messageId,
+        channel: {
+          members: { some: { userId } },
+          workspace: { members: { some: { userId } } },
+        },
+      },
+      select: { authorId: true },
+    });
+    if (!message) {
+      throw new ApiError(404, "NOT_FOUND", "メッセージが見つかりません");
+    }
+    if (message.authorId !== userId) throw forbidden();
+  }
+
   /** チャンネルを管理できるか。DMは、オーナーでも管理できない */
   async requireChannelOwner(
     userId: string,

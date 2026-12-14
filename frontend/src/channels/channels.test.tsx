@@ -38,6 +38,9 @@ beforeEach(() => {
 /** 上の値を返すだけの、仮のバックエンド */
 function reply(url: string, { method, body }: RequestInit): Response {
   if (url === "/api/me") return Response.json(me);
+  if (url.endsWith("/messages")) {
+    return Response.json({ messages: [], hasMore: false });
+  }
   if (url === "/api/workspaces") {
     return Response.json([{ id: "a", name: "開発", isOwner }]);
   }

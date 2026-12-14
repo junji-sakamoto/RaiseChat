@@ -2,16 +2,18 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import {
+  allChannelMembersKey,
   channelMembersQuery,
   refreshChannels,
   removeChannel,
 } from "../api/channels";
-import { workspaceKey, workspacesQuery } from "../api/workspaces";
+import { applyMessage } from "../api/messages";
+import { membersQuery, workspaceKey, workspacesQuery } from "../api/workspaces";
 import type { ClientToServerEvents, ServerToClientEvents } from "./events";
 
 const RETRY_MS = 3000;
 
-/** サーバーからの配信を受け取り、変わったデータを取り直す */
+/** サーバーからの配信を受け取り、画面のデータに反映する */
 export function RealtimeProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [offline, setOffline] = useState(false);
@@ -55,10 +57,15 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       queryClient.removeQueries({ queryKey: workspaceKey(workspaceId) });
       void refreshList();
     });
-    // キックでは、チャンネルの参加者も変わる。中のデータをまとめて取り直す
-    socket.on("workspace:members-changed", ({ workspaceId }) =>
-      queryClient.invalidateQueries({ queryKey: workspaceKey(workspaceId) }),
-    );
+    // キックでは、チャンネルの参加者も変わる
+    socket.on("workspace:members-changed", ({ workspaceId }) => {
+      for (const queryKey of [
+        membersQuery(workspaceId).queryKey,
+        allChannelMembersKey(workspaceId),
+      ]) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+    });
     for (const name of ["channel:created", "channel:joined"] as const) {
       socket.on(name, ({ workspaceId }) =>
         refreshChannels(queryClient, workspaceId),
@@ -72,6 +79,15 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     socket.on("channel:deleted", ({ workspaceId, channelId }) =>
       removeChannel(queryClient, workspaceId, channelId),
     );
+    // メッセージは数が多いため、取り直さずに、届いた1件だけを反映する
+    socket.on("message:created", ({ workspaceId, message }) =>
+      applyMessage(queryClient, workspaceId, message, true),
+    );
+    for (const name of ["message:updated", "message:deleted"] as const) {
+      socket.on(name, ({ workspaceId, message }) =>
+        applyMessage(queryClient, workspaceId, message, false),
+      );
+    }
 
     return () => {
       window.clearTimeout(timer);
