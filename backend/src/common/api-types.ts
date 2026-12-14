@@ -84,6 +84,15 @@ export type Message = {
   replyCount: number;
   /** 変更のたびに増える番号。大きいほうが新しい */
   revision: number;
+  /** 絵文字ごとの、押した人。先に押された絵文字から並ぶ */
+  reactions: Reaction[];
+  /** 本文の @ユーザーID のうち、チャンネルの参加者だったもの */
+  mentions: { id: string; loginId: string; displayName: string }[];
+};
+
+export type Reaction = {
+  emoji: string;
+  users: { id: string; displayName: string }[];
 };
 
 /** 会話の一部。新しい順に並ぶ */

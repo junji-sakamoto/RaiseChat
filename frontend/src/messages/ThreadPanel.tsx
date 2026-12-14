@@ -1,6 +1,10 @@
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { channelMembersQuery } from "../api/channels";
 import { applyMessage, threadQuery } from "../api/messages";
-import { useUser } from "../auth/auth-context";
 import { MessageItem } from "./MessageItem";
 import { MessageList } from "./MessageList";
 
@@ -18,9 +22,11 @@ export function ThreadPanel({
   canSend: boolean;
   onClose: () => void;
 }) {
-  const user = useUser();
   const queryClient = useQueryClient();
   const query = useInfiniteQuery(threadQuery(workspaceId, parentId));
+  const { data: members } = useQuery(
+    channelMembersQuery(workspaceId, channelId),
+  );
   const parent = query.data?.pages[0].parent;
 
   return (
@@ -53,7 +59,7 @@ export function ThreadPanel({
             >
               <MessageItem
                 message={parent}
-                isMine={parent.author.id === user.id}
+                members={members}
                 onChange={(message) =>
                   applyMessage(queryClient, workspaceId, message, false)
                 }

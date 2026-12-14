@@ -1,10 +1,13 @@
 import { memo, useState } from "react";
 import { messagesApi } from "../api/messages";
-import type { Message } from "../api/types";
+import type { ChannelMember, Message } from "../api/types";
+import { useUser } from "../auth/auth-context";
 import { Modal } from "../components/Modal";
 import { useAction } from "../forms/use-action";
 import { MessageBody } from "./MessageBody";
 import { MessageForm } from "./MessageForm";
+import { ReactionModal } from "./ReactionModal";
+import { Reactions } from "./Reactions";
 
 const time = new Intl.DateTimeFormat("ja-JP", {
   hour: "2-digit",
@@ -14,19 +17,21 @@ const time = new Intl.DateTimeFormat("ja-JP", {
 /** メッセージ1件。会話とスレッドで共通。編集と削除は、自分のものにだけ表示する(権限はサーバーでも確認する) */
 export const MessageItem = memo(function MessageItem({
   message,
-  isMine,
+  members,
   onChange,
   onOpenThread,
 }: {
   message: Message;
-  isMine: boolean;
-  /** 編集や削除の結果を、会話に反映する */
+  /** メンションの候補にする、チャンネルの参加者 */
+  members: ChannelMember[] | undefined;
+  /** 編集、削除、リアクションの結果を、会話に反映する */
   onChange: (message: Message) => void;
   /** 渡すと、返信のボタンと件数を表示する */
   onOpenThread?: (messageId: string) => void;
 }) {
   const { author, body, createdAt, editedAt, isDeleted, replyCount } = message;
-  const [mode, setMode] = useState<"edit" | "delete">();
+  const isMine = author.id === useUser().id;
+  const [mode, setMode] = useState<"edit" | "delete" | "react">();
   const close = () => setMode(undefined);
   const button =
     "rounded border border-slate-300 bg-white px-2 py-0.5 text-sm hover:bg-slate-100";
@@ -60,6 +65,7 @@ export const MessageItem = memo(function MessageItem({
             label="メッセージを編集"
             submitLabel="保存"
             initialBody={body}
+            members={members}
             onCancel={close}
             onSubmit={async (next) => {
               if (next !== body) {
@@ -69,8 +75,9 @@ export const MessageItem = memo(function MessageItem({
             }}
           />
         ) : (
-          <MessageBody body={body} />
+          <MessageBody body={body} mentions={message.mentions} />
         )}
+        {!isDeleted && <Reactions message={message} onChange={onChange} />}
         {/* 元のメッセージが削除されても、返信は読める */}
         {onOpenThread && replyCount > 0 && (
           <button
@@ -83,9 +90,16 @@ export const MessageItem = memo(function MessageItem({
           </button>
         )}
       </div>
-      {(isMine || onOpenThread) && !isDeleted && mode !== "edit" && (
+      {!isDeleted && mode !== "edit" && (
         // マウスを重ねられない端末では、いつも表示する
         <div className="absolute top-1 right-4 flex gap-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
+          <button
+            type="button"
+            onClick={() => setMode("react")}
+            className={button}
+          >
+            リアクション
+          </button>
           {onOpenThread && (
             <button
               type="button"
@@ -115,6 +129,13 @@ export const MessageItem = memo(function MessageItem({
           )}
         </div>
       )}
+      {mode === "react" && !isDeleted && (
+        <ReactionModal
+          messageId={message.id}
+          onChange={onChange}
+          onClose={close}
+        />
+      )}
       {mode === "delete" && !isDeleted && (
         <DeleteMessageModal
           message={message}
@@ -142,7 +163,7 @@ function DeleteMessageModal({
     <Modal title="メッセージを削除" onClose={onClose}>
       <p>このメッセージを削除します。元に戻せません。</p>
       <div className="mt-3 max-h-40 overflow-y-auto rounded border border-slate-200 p-3">
-        <MessageBody body={message.body} />
+        <MessageBody body={message.body} mentions={message.mentions} />
       </div>
       {error && (
         <p role="alert" className="mt-2 text-sm text-red-700">

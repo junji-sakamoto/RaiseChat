@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
 } from "@nestjs/common";
 import { CurrentUser } from "../auth/session.guard.js";
@@ -20,6 +21,7 @@ import { ZodPipe } from "../common/zod.pipe.js";
 import {
   type CreateMessageInput,
   createMessageSchema,
+  emojiSchema,
   type MessagePageInput,
   messagePageSchema,
   type UpdateMessageInput,
@@ -75,5 +77,24 @@ export class MessagesController {
     @Param("messageId", new ZodPipe(idSchema)) messageId: string,
   ): Promise<Message> {
     return this.messages.delete(user.id, messageId);
+  }
+
+  /** リアクションを付ける。付いた後のメッセージを返す */
+  @Put("messages/:messageId/reactions/:emoji")
+  react(
+    @CurrentUser() user: Me,
+    @Param("messageId", new ZodPipe(idSchema)) messageId: string,
+    @Param("emoji", new ZodPipe(emojiSchema)) emoji: string,
+  ): Promise<Message> {
+    return this.messages.react(user.id, messageId, emoji);
+  }
+
+  @Delete("messages/:messageId/reactions/:emoji")
+  unreact(
+    @CurrentUser() user: Me,
+    @Param("messageId", new ZodPipe(idSchema)) messageId: string,
+    @Param("emoji", new ZodPipe(emojiSchema)) emoji: string,
+  ): Promise<Message> {
+    return this.messages.unreact(user.id, messageId, emoji);
   }
 }

@@ -52,6 +52,10 @@ export async function startTestApp() {
       if (options.cookie) test.set("Cookie", options.cookie);
       return test.send(options.body as object);
     },
+    put(path: string, cookie?: string) {
+      const test = request(url).put(path).set("Origin", url);
+      return cookie ? test.set("Cookie", cookie) : test;
+    },
     delete(path: string, cookie?: string) {
       const test = request(url).delete(path).set("Origin", url);
       return cookie ? test.set("Cookie", cookie) : test;

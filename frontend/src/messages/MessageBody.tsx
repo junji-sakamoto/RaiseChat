@@ -1,14 +1,19 @@
-import { memo } from "react";
+import { memo, useMemo } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
+import type { Message } from "../api/types";
+import { useUser } from "../auth/auth-context";
+import { remarkMentions } from "./mentions";
 
-const plugins = [
+type Plugins = NonNullable<Parameters<typeof Markdown>[0]["remarkPlugins"]>;
+
+const plugins: Plugins = [
   // 「10~12時、13~15時」のような波線1つを、打ち消し線にしない
   [remarkGfm, { singleTilde: false }],
   // 1つの改行も、そのまま改行として見せる
   remarkBreaks,
-] satisfies Parameters<typeof Markdown>[0]["remarkPlugins"];
+];
 
 const ExternalLink: Components["a"] = ({ href, children }) => (
   <a href={href} target="_blank" rel="noopener noreferrer">
@@ -46,17 +51,24 @@ const components: Components = {
 };
 
 /**
- * 本文をMarkdownとして表示する(要件 M-5)。
+ * 本文をMarkdownとして表示し、メンションを相手の表示名で見せる(要件 M-5、M-8)。
  * react-markdownは、HTMLタグを文字として扱い、javascript: などの危険なリンクを無効にする。
  */
 export const MessageBody = memo(function MessageBody({
   body,
+  mentions,
 }: {
   body: string;
+  mentions: Message["mentions"];
 }) {
+  const { id: myId } = useUser();
+  const remarkPlugins = useMemo<Plugins>(
+    () => [...plugins, [remarkMentions, { mentions, myId }]],
+    [mentions, myId],
+  );
   return (
     <div className="message-body">
-      <Markdown remarkPlugins={plugins} components={components}>
+      <Markdown remarkPlugins={remarkPlugins} components={components}>
         {body}
       </Markdown>
     </div>

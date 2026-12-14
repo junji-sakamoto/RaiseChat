@@ -20,6 +20,15 @@ export const createMessageSchema = z.object({
 /** 編集 */
 export const updateMessageSchema = z.object({ body: messageBodySchema });
 
+// 絵文字1つ。肌の色や、つないで1つに見えるものも含む。
+// v フラグは今の TypeScript の target では直接書けないため、RegExp で作る
+const singleEmoji = new RegExp("^\\p{RGI_Emoji}$", "v");
+
+/** リアクションの絵文字(要件 M-7) */
+export const emojiSchema = z
+  .string()
+  .regex(singleEmoji, "絵文字を1つだけ指定してください");
+
 /** 会話の取得。before のメッセージより古いものを返す */
 export const messagePageSchema = z.object({ before: idSchema.optional() });
 

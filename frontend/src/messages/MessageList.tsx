@@ -1,10 +1,10 @@
 import type { InfiniteData } from "@tanstack/react-query";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, type ReactNode, useCallback, useMemo, useRef } from "react";
+import { channelMembersQuery } from "../api/channels";
 import { errorMessage } from "../api/client";
 import { applyMessage, messagesApi } from "../api/messages";
 import type { Message, MessagePage } from "../api/types";
-import { useUser } from "../auth/auth-context";
 import { QueryPending } from "../components/QueryPending";
 import { MessageForm } from "./MessageForm";
 import { MessageItem } from "./MessageItem";
@@ -61,8 +61,10 @@ export function MessageList({
   canSend,
   onOpenThread,
 }: Props) {
-  const user = useUser();
   const queryClient = useQueryClient();
+  const { data: members } = useQuery(
+    channelMembersQuery(workspaceId, channelId),
+  );
   const { data, hasNextPage, isFetching, isFetchNextPageError } = query;
   const scroller = useRef<HTMLDivElement>(null);
   const messages = useMemo(
@@ -140,7 +142,7 @@ export function MessageList({
                     )}
                     <MessageItem
                       message={message}
-                      isMine={message.author.id === user.id}
+                      members={members}
                       onChange={handleChange}
                       onOpenThread={onOpenThread}
                     />
@@ -156,6 +158,7 @@ export function MessageList({
           <MessageForm
             label={formLabel}
             submitLabel={submitLabel}
+            members={members}
             onSubmit={async (body) => {
               const message = await messagesApi.create(channelId, {
                 body,

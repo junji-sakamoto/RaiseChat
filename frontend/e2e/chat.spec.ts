@@ -94,6 +94,21 @@ test("登録からログイン、会話、DM、キックまで", async ({ browse
     await expect(message(member, "ないしょの話")).toBeVisible();
   });
 
+  await test.step("候補から選んでメンションし、相手がリアクションを付ける", async () => {
+    const input = owner.getByLabel("メッセージを入力");
+    await input.pressSequentially("見てください @mem");
+    await expect(owner.getByRole("option", { name: memberId })).toBeVisible();
+    await input.press("Enter");
+    await expect(input).toHaveValue(`見てください @${memberId} `);
+    await input.press("Enter");
+    const row = member.getByRole("listitem").filter({ hasText: "見てください" });
+    await expect(row.getByText(`@${memberId}`)).toHaveClass(/mention-me/);
+    await row.hover();
+    await row.getByRole("button", { name: "リアクション" }).click();
+    await button(member, "いいね").click();
+    await expect(button(owner, "👍 1")).toBeVisible();
+  });
+
   await test.step("キックすると、相手は見られなくなり、DMも送れなくなる", async () => {
     await button(owner, "メンバー管理").click();
     await button(owner, `${memberId}をキック`).click();
