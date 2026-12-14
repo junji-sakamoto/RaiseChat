@@ -1,7 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 import { io, type Socket } from "socket.io-client";
-import { membersQuery, workspaceKey, workspacesQuery } from "../api/workspaces";
+import {
+  channelMembersQuery,
+  refreshChannels,
+  removeChannel,
+} from "../api/channels";
+import { workspaceKey, workspacesQuery } from "../api/workspaces";
 import type { ClientToServerEvents, ServerToClientEvents } from "./events";
 
 const RETRY_MS = 3000;
@@ -50,10 +55,22 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       queryClient.removeQueries({ queryKey: workspaceKey(workspaceId) });
       void refreshList();
     });
+    // キックでは、チャンネルの参加者も変わる。中のデータをまとめて取り直す
     socket.on("workspace:members-changed", ({ workspaceId }) =>
+      queryClient.invalidateQueries({ queryKey: workspaceKey(workspaceId) }),
+    );
+    for (const name of ["channel:created", "channel:joined"] as const) {
+      socket.on(name, ({ workspaceId }) =>
+        refreshChannels(queryClient, workspaceId),
+      );
+    }
+    socket.on("channel:members-changed", ({ workspaceId, channelId }) =>
       queryClient.invalidateQueries({
-        queryKey: membersQuery(workspaceId).queryKey,
+        queryKey: channelMembersQuery(workspaceId, channelId).queryKey,
       }),
+    );
+    socket.on("channel:deleted", ({ workspaceId, channelId }) =>
+      removeChannel(queryClient, workspaceId, channelId),
     );
 
     return () => {

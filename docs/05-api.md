@@ -59,6 +59,8 @@
 
 ### チャンネル、DM
 
+未参加のプライベートチャンネルと他人のDMは、オーナーも含めて404を返す。未参加のパブリックチャンネルの中身は403。`general` の削除と、パブリックチャンネルへの招待は409。参加済みのチャンネルへの参加は、何もせず成功にする。
+
 | メソッド | URL | 内容 | 使える人 | 要件 |
 |---|---|---|---|---|
 | GET | `/api/workspaces/:workspaceId/channels` | 参加中のチャンネルとDM。未読とメンションの件数はフェーズ6で追加 | メンバー | N-1、N-2 |
@@ -102,6 +104,7 @@
 | `mention:created` | user | 自分へのメンション |
 | `channel:created` | workspace | パブリックチャンネルの作成 |
 | `channel:joined` | user | 自分が参加、招待された。新しいDMが始まった |
+| `channel:members-changed` | channel | 参加者の増加。キックでは `workspace:members-changed` が届く |
 | `channel:deleted` | パブリックは workspace、プライベートは channel | チャンネルの削除 |
 | `workspace:joined` | user | 自分が招待された、作成した |
 | `workspace:removed` | user | 自分がキックされた |

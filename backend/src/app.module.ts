@@ -5,6 +5,7 @@ import { ServeStaticModule } from "@nestjs/serve-static";
 import { AuthModule } from "./auth/auth.module.js";
 import { SessionGuard } from "./auth/session.guard.js";
 import { SessionModule } from "./auth/session.module.js";
+import { ChannelsModule } from "./channels/channels.module.js";
 import { ApiErrorFilter } from "./common/api-error.filter.js";
 import { OriginGuard } from "./common/origin.guard.js";
 import { HealthController } from "./health/health.controller.js";
@@ -50,6 +51,7 @@ const frontend =
     RealtimeModule,
     AuthModule,
     WorkspacesModule,
+    ChannelsModule,
     ...frontend,
   ],
   controllers: [HealthController, MeController],

@@ -2,8 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, Navigate, NavLink, Outlet, useNavigate, useParams } from "react-router";
 import type { WorkspaceSummary } from "../api/types";
-import { channelsQuery, workspacesQuery } from "../api/workspaces";
+import { channelsQuery } from "../api/channels";
+import { workspacesQuery } from "../api/workspaces";
 import { useUser } from "../auth/auth-context";
+import { BrowseChannelsModal } from "../channels/BrowseChannelsModal";
+import { CreateChannelModal } from "../channels/CreateChannelModal";
 import { LogoutButton } from "../components/LogoutButton";
 import { QueryPending } from "../components/QueryPending";
 import { MembersModal } from "./MembersModal";
@@ -53,7 +56,8 @@ function Sidebar({
 }) {
   const navigate = useNavigate();
   const channels = useQuery(channelsQuery(workspace.id));
-  const [managing, setManaging] = useState(false);
+  const [modal, setModal] = useState<"members" | "browse" | "create">();
+  const close = () => setModal(undefined);
 
   return (
     <nav
@@ -80,7 +84,7 @@ function Sidebar({
           {workspace.isOwner && (
             <button
               type="button"
-              onClick={() => setManaging(true)}
+              onClick={() => setModal("members")}
               className="text-blue-700 underline"
             >
               メンバー管理
@@ -89,9 +93,29 @@ function Sidebar({
         </div>
       </div>
 
-      <h2 className="px-3 pt-4 text-sm font-medium text-slate-600">
-        チャンネル
-      </h2>
+      <div className="flex items-center justify-between gap-2 px-3 pt-4 text-sm">
+        <h2 className="font-medium text-slate-600">チャンネル</h2>
+        <div className="flex gap-3">
+          <button
+            type="button"
+            onClick={() => setModal("browse")}
+            aria-label="チャンネルを探す"
+            className="text-blue-700 underline"
+          >
+            探す
+          </button>
+          {workspace.isOwner && (
+            <button
+              type="button"
+              onClick={() => setModal("create")}
+              aria-label="チャンネルを作る"
+              className="text-blue-700 underline"
+            >
+              作成
+            </button>
+          )}
+        </div>
+      </div>
       {channels.data ? (
         <ul className="p-2">
           {channels.data.map(({ id, name, type }) => (
@@ -110,11 +134,14 @@ function Sidebar({
       ) : (
         <QueryPending query={channels} />
       )}
-      {managing && (
-        <MembersModal
-          workspaceId={workspace.id}
-          onClose={() => setManaging(false)}
-        />
+      {modal === "members" && (
+        <MembersModal workspaceId={workspace.id} onClose={close} />
+      )}
+      {modal === "browse" && (
+        <BrowseChannelsModal workspaceId={workspace.id} onClose={close} />
+      )}
+      {modal === "create" && (
+        <CreateChannelModal workspaceId={workspace.id} onClose={close} />
       )}
     </nav>
   );

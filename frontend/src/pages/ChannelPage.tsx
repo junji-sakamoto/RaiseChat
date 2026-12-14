@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Navigate, useParams } from "react-router";
-import { channelsQuery } from "../api/workspaces";
+import { channelsQuery } from "../api/channels";
+import { ChannelHeader } from "../channels/ChannelHeader";
 import { QueryPending } from "../components/QueryPending";
 
 /** 中央の会話。URLにチャンネルがないときや、参加していないときは general へ移動する */
@@ -19,9 +20,12 @@ export function ChannelPage() {
   return (
     <>
       <title>{`${channel.name} | RaiseChat`}</title>
-      <h1 className="border-b border-slate-200 px-4 py-3 font-bold break-words">
-        {channel.type === "PRIVATE" ? "🔒" : "#"} {channel.name}
-      </h1>
+      {/* 別のチャンネルに移ったら、開いていた小さな画面を引き継がない */}
+      <ChannelHeader
+        key={channel.id}
+        workspaceId={workspaceId}
+        channel={channel}
+      />
       <p className="m-auto p-6 text-center text-slate-600">
         メッセージの機能は、次のフェーズで追加します。
       </p>

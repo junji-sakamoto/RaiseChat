@@ -32,6 +32,7 @@ function reply(url: string, { method }: RequestInit): Response {
   }
   if (url === "/api/workspaces") return Response.json(workspaces);
   if (url.endsWith("/channels")) return Response.json([general]);
+  if (url.startsWith("/api/channels/")) return Response.json([me]);
   if (method === "POST") {
     const message = "このIDのユーザーは見つかりません";
     const fields = { loginId: message };

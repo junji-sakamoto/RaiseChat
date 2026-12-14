@@ -1,7 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { ApiError } from "../common/api-error.js";
 import type {
-  ChannelSummary,
   WorkspaceMember,
   WorkspaceSummary,
 } from "../common/api-types.js";
@@ -170,19 +169,6 @@ export class WorkspacesService {
     this.realtime.toUser(userId, "workspace:removed", { workspaceId });
     this.realtime.toWorkspace(workspaceId, "workspace:members-changed", {
       workspaceId,
-    });
-  }
-
-  /** 参加中のチャンネル。general を先頭に、残りは名前順 */
-  async channels(
-    userId: string,
-    workspaceId: string,
-  ): Promise<ChannelSummary[]> {
-    await this.permissions.requireMember(userId, workspaceId);
-    return this.prisma.channel.findMany({
-      where: { workspaceId, members: { some: { userId } } },
-      orderBy: [{ isDefault: "desc" }, { name: "asc" }],
-      select: { id: true, name: true, type: true, isDefault: true },
     });
   }
 }

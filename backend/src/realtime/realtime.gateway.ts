@@ -150,6 +150,22 @@ export class RealtimeGateway
     this.server.to(workspaceRoom(workspaceId)).emit(name, ...data);
   }
 
+  toChannel<Name extends keyof ServerToClientEvents>(
+    channelId: string,
+    name: Name,
+    ...data: Parameters<ServerToClientEvents[Name]>
+  ): void {
+    this.server.to(channelRoom(channelId)).emit(name, ...data);
+  }
+
+  /** 削除したチャンネルの部屋を空にする */
+  closeChannel(channelId: string): void {
+    const room = channelRoom(channelId);
+    // Redisが止まっていても空にできるよう、先にこのサーバーの分を直接行う
+    this.server.local.in(room).socketsLeave(room);
+    this.server.in(room).socketsLeave(room);
+  }
+
   /** つながった直後の処理 */
   private async admit(socket: RealtimeSocket): Promise<void> {
     const { sessionId, userId } = socket.data;

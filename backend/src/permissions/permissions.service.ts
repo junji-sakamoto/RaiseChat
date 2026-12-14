@@ -1,9 +1,25 @@
 import { Injectable } from "@nestjs/common";
 import { ApiError } from "../common/api-error.js";
+import type { ChannelType } from "../generated/prisma/enums.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 
 export const workspaceNotFound = () =>
   new ApiError(404, "NOT_FOUND", "ワークスペースが見つかりません");
+
+export const channelNotFound = () =>
+  new ApiError(404, "NOT_FOUND", "チャンネルが見つかりません");
+
+const forbidden = () =>
+  new ApiError(403, "FORBIDDEN", "この操作を行う権限がありません");
+
+type VisibleChannel = {
+  workspaceId: string;
+  type: ChannelType;
+  isDefault: boolean;
+  /** 自分が参加しているか */
+  joined: boolean;
+  isOwner: boolean;
+};
 
 /**
  * 権限の確認。すべてのAPIがここを使う。
@@ -28,8 +44,54 @@ export class PermissionsService {
 
   async requireOwner(userId: string, workspaceId: string): Promise<void> {
     const { ownerId } = await this.requireMember(userId, workspaceId);
-    if (ownerId !== userId) {
-      throw new ApiError(403, "FORBIDDEN", "この操作を行う権限がありません");
+    if (ownerId !== userId) throw forbidden();
+  }
+
+  /**
+   * 存在を知ってよいチャンネルか。メンバーなら、パブリックと、参加しているものだけ。
+   * それ以外は、存在しないときと同じ返事をする。他人のDMは、オーナーにも知らせない。
+   */
+  async requireVisibleChannel(
+    userId: string,
+    channelId: string,
+  ): Promise<VisibleChannel> {
+    const channel = await this.prisma.channel.findFirst({
+      // 参加の行だけを信じず、ワークスペースの所属も必ず見る
+      where: { id: channelId, workspace: { members: { some: { userId } } } },
+      select: {
+        workspaceId: true,
+        type: true,
+        isDefault: true,
+        members: { where: { userId }, select: { userId: true } },
+        workspace: { select: { ownerId: true } },
+      },
+    });
+    if (!channel) throw channelNotFound();
+    const { members, workspace, ...rest } = channel;
+    const joined = members.length > 0;
+    if (rest.type !== "PUBLIC" && !joined) throw channelNotFound();
+    return { ...rest, joined, isOwner: workspace.ownerId === userId };
+  }
+
+  /** 参加者か。会話の中身を扱うAPIで使う */
+  async requireChannelMember(
+    userId: string,
+    channelId: string,
+  ): Promise<VisibleChannel> {
+    const channel = await this.requireVisibleChannel(userId, channelId);
+    if (!channel.joined) {
+      throw new ApiError(403, "NOT_JOINED", "チャンネルに参加してください");
     }
+    return channel;
+  }
+
+  /** チャンネルを管理できるか。DMは、オーナーでも管理できない */
+  async requireChannelOwner(
+    userId: string,
+    channelId: string,
+  ): Promise<VisibleChannel> {
+    const channel = await this.requireVisibleChannel(userId, channelId);
+    if (!channel.isOwner || channel.type === "DM") throw forbidden();
+    return channel;
   }
 }

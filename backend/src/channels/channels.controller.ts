@@ -1,0 +1,91 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+} from "@nestjs/common";
+import { CurrentUser } from "../auth/session.guard.js";
+import type {
+  BrowseChannel,
+  ChannelMember,
+  ChannelSummary,
+  Me,
+} from "../common/api-types.js";
+import { idSchema } from "../common/id-schema.js";
+import { ZodPipe } from "../common/zod.pipe.js";
+import {
+  type CreateChannelInput,
+  createChannelSchema,
+  type InviteToChannelInput,
+  inviteToChannelSchema,
+} from "./channel-schema.js";
+import { ChannelsService } from "./channels.service.js";
+
+@Controller()
+export class ChannelsController {
+  constructor(private readonly channels: ChannelsService) {}
+
+  @Get("workspaces/:workspaceId/channels")
+  list(
+    @CurrentUser() user: Me,
+    @Param("workspaceId", new ZodPipe(idSchema)) workspaceId: string,
+  ): Promise<ChannelSummary[]> {
+    return this.channels.list(user.id, workspaceId);
+  }
+
+  @Get("workspaces/:workspaceId/channels/browse")
+  browse(
+    @CurrentUser() user: Me,
+    @Param("workspaceId", new ZodPipe(idSchema)) workspaceId: string,
+  ): Promise<BrowseChannel[]> {
+    return this.channels.browse(user.id, workspaceId);
+  }
+
+  @Post("workspaces/:workspaceId/channels")
+  create(
+    @CurrentUser() user: Me,
+    @Param("workspaceId", new ZodPipe(idSchema)) workspaceId: string,
+    @Body(new ZodPipe(createChannelSchema)) input: CreateChannelInput,
+  ): Promise<ChannelSummary> {
+    return this.channels.create(user.id, workspaceId, input);
+  }
+
+  @Delete("channels/:channelId")
+  @HttpCode(204)
+  delete(
+    @CurrentUser() user: Me,
+    @Param("channelId", new ZodPipe(idSchema)) channelId: string,
+  ): Promise<void> {
+    return this.channels.delete(user.id, channelId);
+  }
+
+  @Post("channels/:channelId/join")
+  @HttpCode(200)
+  join(
+    @CurrentUser() user: Me,
+    @Param("channelId", new ZodPipe(idSchema)) channelId: string,
+  ): Promise<ChannelSummary> {
+    return this.channels.join(user.id, channelId);
+  }
+
+  @Get("channels/:channelId/members")
+  members(
+    @CurrentUser() user: Me,
+    @Param("channelId", new ZodPipe(idSchema)) channelId: string,
+  ): Promise<ChannelMember[]> {
+    return this.channels.members(user.id, channelId);
+  }
+
+  @Post("channels/:channelId/members")
+  @HttpCode(204)
+  invite(
+    @CurrentUser() user: Me,
+    @Param("channelId", new ZodPipe(idSchema)) channelId: string,
+    @Body(new ZodPipe(inviteToChannelSchema)) input: InviteToChannelInput,
+  ): Promise<void> {
+    return this.channels.invite(user.id, channelId, input);
+  }
+}

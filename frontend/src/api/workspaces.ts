@@ -4,7 +4,7 @@ import type {
   InviteMemberInput,
 } from "../workspaces/workspace-schema";
 import { request } from "./client";
-import type { ChannelSummary, WorkspaceMember, WorkspaceSummary } from "./types";
+import type { WorkspaceMember, WorkspaceSummary } from "./types";
 
 /**
  * 取得したデータの名札と取り方。
@@ -23,13 +23,6 @@ export const membersQuery = (workspaceId: string) =>
     queryKey: [...workspaceKey(workspaceId), "members"],
     queryFn: () =>
       request<WorkspaceMember[]>(`/api/workspaces/${workspaceId}/members`),
-  });
-
-export const channelsQuery = (workspaceId: string) =>
-  queryOptions({
-    queryKey: [...workspaceKey(workspaceId), "channels"],
-    queryFn: () =>
-      request<ChannelSummary[]>(`/api/workspaces/${workspaceId}/channels`),
   });
 
 export const workspacesApi = {
