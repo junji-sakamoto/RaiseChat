@@ -80,6 +80,9 @@ describe("DMを開く", () => {
         displayName: "suzuki",
         isActive: true,
       },
+      unreadCount: 0,
+      mentionCount: 0,
+      threadMentions: [],
     });
     const other = await open(suzuki, sato.userId);
     expect(other.body.id).toBe(response.body.id);

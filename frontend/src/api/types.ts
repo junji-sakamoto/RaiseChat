@@ -44,6 +44,16 @@ export type ChannelSummary = {
   isDefault: boolean;
   /** DMの相手。DM以外では空 */
   partner: DmPartner | null;
+} & UnreadCounts;
+
+/** 自分の未読。自分の投稿と、削除された投稿は数えない */
+export type UnreadCounts = {
+  /** 未読の投稿。スレッドの返信は数えない */
+  unreadCount: number;
+  /** 投稿の中の、自分あての未読のメンション */
+  mentionCount: number;
+  /** 返信の中に、自分あての未読のメンションがあるスレッド。先に呼ばれたものから並ぶ */
+  threadMentions: { parentId: string; count: number }[];
 };
 
 export type DmPartner = {

@@ -3,9 +3,15 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { WorkspaceMember, WorkspaceSummary } from "../api/types";
 import { fakeSocket } from "../test/fake-socket";
-import { me, open } from "../test/open";
+import { me, noUnread, open } from "../test/open";
 
-const general = { id: "g", name: "general", type: "PUBLIC", isDefault: true };
+const general = {
+  id: "g",
+  name: "general",
+  type: "PUBLIC",
+  isDefault: true,
+  ...noUnread,
+};
 const sato = { ...me, id: "2", loginId: "sato", displayName: "佐藤" };
 
 let workspaces: WorkspaceSummary[];

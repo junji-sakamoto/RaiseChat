@@ -5,6 +5,8 @@ import { channelsQuery } from "../api/channels";
 import type { ChannelSummary } from "../api/types";
 import { channelLabel } from "../channels/channel-label";
 import { ChannelHeader } from "../channels/ChannelHeader";
+import { notify } from "../channels/unread";
+import { usePageVisible } from "../channels/use-page-visible";
 import { QueryPending } from "../components/QueryPending";
 import { Conversation } from "../messages/Conversation";
 import { ThreadPanel } from "../messages/ThreadPanel";
@@ -13,6 +15,7 @@ import { ThreadPanel } from "../messages/ThreadPanel";
 export function ChannelPage() {
   const { workspaceId = "", channelId } = useParams();
   const channels = useQuery(channelsQuery(workspaceId));
+  const visible = usePageVisible();
   if (!channels.data) return <QueryPending query={channels} />;
 
   const channel = channels.data.find(({ id }) => id === channelId);
@@ -22,9 +25,13 @@ export function ChannelPage() {
       <Navigate to={`/w/${workspaceId}/c/${general.id}`} replace />
     ) : null;
   }
+  const total = channels.data.reduce(
+    (sum, item) => sum + notify(item, visible && item === channel).count,
+    0,
+  );
   return (
     <>
-      <title>{`${channelLabel(channel)} | RaiseChat`}</title>
+      <title>{`${total > 0 ? `(${total}) ` : ""}${channelLabel(channel)} | RaiseChat`}</title>
       {/* 別のチャンネルに移ったら、開いていた小さな画面やスレッドを引き継がない */}
       <ChannelView
         key={channel.id}
@@ -49,10 +56,30 @@ function ChannelView({
     channelId: channel.id,
     canSend: channel.partner?.isActive !== false,
   };
+  // 開いているスレッドの分は、すぐ既読になる
+  const mentions = channel.threadMentions.filter(
+    ({ parentId }) => parentId !== threadId,
+  );
   return (
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
         <ChannelHeader workspaceId={workspaceId} channel={channel} />
+        {mentions.length > 0 && (
+          <div className="flex items-center justify-between gap-4 bg-amber-100 px-4 py-2 text-sm text-amber-900">
+            <output>
+              スレッドに、あなた宛てのメンションが
+              {mentions.reduce((sum, { count }) => sum + count, 0)}件あります
+            </output>
+            <button
+              type="button"
+              onClick={() => setThreadId(mentions[0].parentId)}
+              aria-label="メンションのあるスレッドを開く"
+              className="shrink-0 font-medium underline"
+            >
+              開く
+            </button>
+          </div>
+        )}
         <Conversation {...shared} onOpenThread={setThreadId} />
       </div>
       {threadId && (

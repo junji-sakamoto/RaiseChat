@@ -18,6 +18,8 @@ export type ServerToClientEvents = {
   "channel:joined": (data: { workspaceId: string }) => void;
   "channel:members-changed": (data: ChannelRef) => void;
   "channel:deleted": (data: ChannelRef) => void;
+  /** 自分の未読の件数が変わった。メンションされた、取り消された、別の画面で読んだとき */
+  "unread:changed": (data: { workspaceId: string }) => void;
   "message:created": (data: MessageEvent) => void;
   "message:updated": (data: MessageEvent) => void;
   "message:deleted": (data: MessageEvent) => void;

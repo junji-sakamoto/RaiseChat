@@ -104,6 +104,12 @@ async function findMentioned(
   return members.map(({ userId }) => userId);
 }
 
+/** 保存するメンション。自分で自分を呼んだものは、最初から既読にする */
+const newMention = (userId: string, authorId: string) => ({
+  userId,
+  readAt: userId === authorId ? new Date() : null,
+});
+
 @Injectable()
 export class MessagesService {
   constructor(
@@ -191,7 +197,9 @@ export class MessagesService {
             authorId: userId,
             body,
             parentId,
-            mentions: { create: mentioned.map((id) => ({ userId: id })) },
+            mentions: {
+              create: mentioned.map((id) => newMention(id, userId)),
+            },
           },
           select: columns,
         });
@@ -208,6 +216,10 @@ export class MessagesService {
       message,
     });
     if (parent) this.notifyParent(workspaceId, parent);
+    this.notifyUnread(
+      workspaceId,
+      message.mentions.map(({ id }) => id).filter((id) => id !== userId),
+    );
     return message;
   }
 
@@ -223,14 +235,28 @@ export class MessagesService {
       { body, editedAt: new Date() },
       async (tx, channelId) => {
         const mentioned = await findMentioned(tx, channelId, body);
+        const before = await tx.mention.findMany({
+          where: { messageId },
+          select: { userId: true, readAt: true },
+        });
         await tx.mention.deleteMany({
           where: { messageId, userId: { notIn: mentioned } },
         });
+        // すでに宛先だった人の行は変えず、既読を保つ
         await tx.mention.createMany({
-          data: mentioned.map((id) => ({ messageId, userId: id })),
+          data: mentioned.map((id) => ({
+            messageId,
+            ...newMention(id, userId),
+          })),
           skipDuplicates: true,
         });
-        return true;
+        const added = mentioned.filter(
+          (id) => id !== userId && !before.some((row) => row.userId === id),
+        );
+        const removed = before
+          .filter((row) => !row.readAt && !mentioned.includes(row.userId))
+          .map((row) => row.userId);
+        return [...added, ...removed];
       },
     );
   }
@@ -245,7 +271,8 @@ export class MessagesService {
       async (tx) => {
         await tx.reaction.deleteMany({ where: { messageId } });
         await tx.mention.deleteMany({ where: { messageId } });
-        return true;
+        // 画面は、削除の配信を受けたときにも件数を取り直す
+        return [];
       },
     );
   }
@@ -262,7 +289,7 @@ export class MessagesService {
         data: { messageId, userId, emoji },
         skipDuplicates: true,
       });
-      return count > 0;
+      return count > 0 ? [] : null;
     });
   }
 
@@ -277,14 +304,14 @@ export class MessagesService {
       const { count } = await tx.reaction.deleteMany({
         where: { messageId, userId, emoji },
       });
-      return count > 0;
+      return count > 0 ? [] : null;
     });
   }
 
   /**
    * メッセージを変え、参加者に知らせる。権限は、呼ぶ前に確かめる。削除済みのものは変えられない。
    * 先に変更番号を増やして行をロックし、同時の変更を順番待ちにしてから apply を行う。
-   * apply が false を返したら、変化がなかったとして配信しない。
+   * apply は、未読のメンションが増減した人のIDを返す。null なら、変化がなかったとして配信しない。
    */
   private async change(
     messageId: string,
@@ -293,9 +320,9 @@ export class MessagesService {
     apply: (
       tx: Prisma.TransactionClient,
       channelId: string,
-    ) => Promise<boolean>,
+    ) => Promise<string[] | null>,
   ): Promise<Message> {
-    const { row, workspaceId, parent, changed } = await this.prisma
+    const { row, workspaceId, parent, unreadChanged } = await this.prisma
       .$transaction(async (tx) => {
         const { channelId, channel } = await tx.message.update({
           // 編集と削除が同時でも、削除したものに本文が戻らないようにする
@@ -303,7 +330,7 @@ export class MessagesService {
           data: { ...data, revision: { increment: 1 } },
           select: { channelId: true, channel: { select: { workspaceId: true } } },
         });
-        const changed = await apply(tx, channelId);
+        const unreadChanged = await apply(tx, channelId);
         const row = await tx.message.findUniqueOrThrow({
           where: { id: messageId },
           select: columns,
@@ -313,7 +340,12 @@ export class MessagesService {
           row.deletedAt && row.parentId
             ? await touchParent(tx, row.parentId)
             : null;
-        return { row, workspaceId: channel.workspaceId, parent, changed };
+        return {
+          row,
+          workspaceId: channel.workspaceId,
+          parent,
+          unreadChanged,
+        };
       })
       .catch((error: unknown) => {
         if (!isRecordNotFound(error)) throw error;
@@ -324,9 +356,10 @@ export class MessagesService {
         );
       });
     const message = toMessage(row);
-    if (!changed) return message;
+    if (!unreadChanged) return message;
     this.realtime.toChannel(message.channelId, event, { workspaceId, message });
     if (parent) this.notifyParent(workspaceId, parent);
+    this.notifyUnread(workspaceId, unreadChanged);
     return message;
   }
 
@@ -346,6 +379,13 @@ export class MessagesService {
         "CANNOT_REPLY_TO_REPLY",
         "返信に対して、さらに返信することはできません",
       );
+    }
+  }
+
+  /** 未読のメンションが増減したことを、その人に知らせる */
+  private notifyUnread(workspaceId: string, userIds: string[]): void {
+    for (const id of userIds) {
+      this.realtime.toUser(id, "unread:changed", { workspaceId });
     }
   }
 

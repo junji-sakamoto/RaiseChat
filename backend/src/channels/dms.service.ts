@@ -6,6 +6,7 @@ import { PermissionsService } from "../permissions/permissions.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { RealtimeGateway } from "../realtime/realtime.gateway.js";
 import type { OpenDmInput } from "./channel-schema.js";
+import { UnreadService } from "./unread.service.js";
 
 /** チャンネルの概要を作るのに必要な列 */
 export const channelColumns = {
@@ -25,6 +26,7 @@ export class DmsService {
     private readonly prisma: PrismaService,
     private readonly permissions: PermissionsService,
     private readonly realtime: RealtimeGateway,
+    private readonly unread: UnreadService,
   ) {}
 
   /** DMを開く。なければ作り、キックで外れていた人がいれば参加し直す */
@@ -75,7 +77,7 @@ export class DmsService {
     return (await this.describe(userId, [channel]))[0];
   }
 
-  /** チャンネルの概要に、DMの相手を付ける。キックされた相手の名前も、会話を読めるように残す */
+  /** チャンネルの概要に、未読の件数とDMの相手を付ける。キックされた相手の名前も、会話を読めるように残す */
   async describe(userId: string, rows: Row[]): Promise<ChannelSummary[]> {
     const partnerIds = new Map(
       rows.flatMap(({ id, dmKey }) => {
@@ -98,8 +100,12 @@ export class DmsService {
               },
             },
           });
+    const countsOf = await this.unread.counts(
+      userId,
+      rows.map(({ id }) => id),
+    );
     return rows.map(({ id, name, type, isDefault }) => {
-      const channel = { id, name, type, isDefault };
+      const channel = { id, name, type, isDefault, ...countsOf(id) };
       const found = partners.find((user) => user.id === partnerIds.get(id));
       if (!found) return { ...channel, partner: null };
       const { channelMembers, ...partner } = found;

@@ -5,6 +5,7 @@ import {
 } from "@tanstack/react-query";
 import { channelMembersQuery } from "../api/channels";
 import { applyMessage, threadQuery } from "../api/messages";
+import { useMarkRead } from "../channels/use-mark-read";
 import { MessageItem } from "./MessageItem";
 import { MessageList } from "./MessageList";
 
@@ -26,6 +27,12 @@ export function ThreadPanel({
   const query = useInfiniteQuery(threadQuery(workspaceId, parentId));
   const { data: members } = useQuery(
     channelMembersQuery(workspaceId, channelId),
+  );
+  useMarkRead(
+    workspaceId,
+    channelId,
+    query.data?.pages[0].messages[0]?.id,
+    parentId,
   );
   const parent = query.data?.pages[0].parent;
 
