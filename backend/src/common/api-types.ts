@@ -78,6 +78,12 @@ export type Message = {
   createdAt: string;
   editedAt: string | null;
   isDeleted: boolean;
+  /** スレッドの元のメッセージ。空なら通常の投稿 */
+  parentId: string | null;
+  /** 返信の件数。削除された返信は数えない */
+  replyCount: number;
+  /** 変更のたびに増える番号。大きいほうが新しい */
+  revision: number;
 };
 
 /** 会話の一部。新しい順に並ぶ */
@@ -86,3 +92,6 @@ export type MessagePage = {
   /** さらに古いメッセージがあるか */
   hasMore: boolean;
 };
+
+/** スレッドの一部。messages は返信で、新しい順に並ぶ */
+export type ThreadPage = MessagePage & { parent: Message };

@@ -9,14 +9,21 @@ import {
   Query,
 } from "@nestjs/common";
 import { CurrentUser } from "../auth/session.guard.js";
-import type { Me, Message, MessagePage } from "../common/api-types.js";
+import type {
+  Me,
+  Message,
+  MessagePage,
+  ThreadPage,
+} from "../common/api-types.js";
 import { idSchema } from "../common/id-schema.js";
 import { ZodPipe } from "../common/zod.pipe.js";
 import {
-  type MessageInput,
+  type CreateMessageInput,
+  createMessageSchema,
   type MessagePageInput,
   messagePageSchema,
-  messageSchema,
+  type UpdateMessageInput,
+  updateMessageSchema,
 } from "./message-schema.js";
 import { MessagesService } from "./messages.service.js";
 
@@ -37,16 +44,26 @@ export class MessagesController {
   create(
     @CurrentUser() user: Me,
     @Param("channelId", new ZodPipe(idSchema)) channelId: string,
-    @Body(new ZodPipe(messageSchema)) input: MessageInput,
+    @Body(new ZodPipe(createMessageSchema)) input: CreateMessageInput,
   ): Promise<Message> {
     return this.messages.create(user.id, channelId, input);
+  }
+
+  /** スレッドの取得 */
+  @Get("messages/:messageId/replies")
+  replies(
+    @CurrentUser() user: Me,
+    @Param("messageId", new ZodPipe(idSchema)) messageId: string,
+    @Query(new ZodPipe(messagePageSchema)) { before }: MessagePageInput,
+  ): Promise<ThreadPage> {
+    return this.messages.replies(user.id, messageId, before);
   }
 
   @Patch("messages/:messageId")
   update(
     @CurrentUser() user: Me,
     @Param("messageId", new ZodPipe(idSchema)) messageId: string,
-    @Body(new ZodPipe(messageSchema)) input: MessageInput,
+    @Body(new ZodPipe(updateMessageSchema)) input: UpdateMessageInput,
   ): Promise<Message> {
     return this.messages.update(user.id, messageId, input);
   }

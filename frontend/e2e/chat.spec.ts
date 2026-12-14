@@ -72,6 +72,17 @@ test("登録からログイン、会話、DM、キックまで", async ({ browse
     await expect(message(owner, "どうも")).toBeVisible();
   });
 
+  await test.step("スレッドで返信すると、相手に件数が出て、開いて読める", async () => {
+    await message(member, "おはよう").hover();
+    await button(member, "返信").first().click();
+    await member.getByLabel("返信を入力").fill("スレッドの返信");
+    await member.keyboard.press("Enter");
+    await button(owner, "1件の返信").click();
+    const replies = owner.getByRole("list", { name: "返信" });
+    await expect(replies.getByText("スレッドの返信")).toBeVisible();
+    await expect(message(owner, "スレッドの返信")).toBeHidden();
+  });
+
   await test.step("DMを始めると、相手の一覧に現れて会話できる", async () => {
     await button(owner, "DMを始める").click();
     await button(owner, `${memberId}とのDMを開く`).click();
