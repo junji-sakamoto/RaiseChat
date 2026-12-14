@@ -1,0 +1,17 @@
+import { z } from "zod";
+import { idSchema } from "../common/id-schema.js";
+import { nameSchema } from "../common/name-schema.js";
+
+// frontend/src/channels/channel-schema.ts にも同じルールがある。変えたら両方を直す
+
+/** チャンネルの作成(要件 O-3) */
+export const createChannelSchema = z.object({
+  name: nameSchema,
+  type: z.enum(["PUBLIC", "PRIVATE"], "種類を選んでください"),
+});
+
+/** プライベートチャンネルへの招待(要件 W-3) */
+export const inviteToChannelSchema = z.object({ userId: idSchema });
+
+export type CreateChannelInput = z.infer<typeof createChannelSchema>;
+export type InviteToChannelInput = z.infer<typeof inviteToChannelSchema>;

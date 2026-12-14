@@ -1,15 +1,11 @@
 import { z } from "zod";
+import { nameSchema } from "../forms/name-schema";
 
 // backend/src/workspaces/workspace-schema.ts にも同じルールがある。変えたら両方を直す
 
 /** ワークスペースの作成(要件 W-1) */
 export const createWorkspaceSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, "名前を入力してください")
-    .max(50, "50文字以内で入力してください")
-    .regex(/^[^\p{Cc}\p{Zl}\p{Zp}]*$/u, "改行などの特殊な文字は使えません"),
+  name: nameSchema,
 });
 
 /** 招待(要件 O-1) */

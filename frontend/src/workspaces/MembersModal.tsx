@@ -1,11 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { errorMessage } from "../api/client";
 import type { WorkspaceMember } from "../api/types";
 import { membersQuery, workspacesApi } from "../api/workspaces";
 import { Modal } from "../components/Modal";
 import { QueryPending } from "../components/QueryPending";
 import { Field } from "../forms/Field";
+import { useAction } from "../forms/use-action";
 import { useFormSubmit } from "../forms/use-form-submit";
 import { inviteMemberSchema } from "./workspace-schema";
 
@@ -95,20 +95,7 @@ function MemberRow({
   onKick: () => Promise<void>;
 }) {
   const [confirming, setConfirming] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string>();
-
-  async function handleKick() {
-    setPending(true);
-    setError(undefined);
-    try {
-      await onKick();
-    } catch (reason) {
-      setError(errorMessage(reason));
-    } finally {
-      setPending(false);
-    }
-  }
+  const { pending, error, run } = useAction(onKick);
 
   return (
     <li className="py-2">
@@ -146,7 +133,7 @@ function MemberRow({
           <div className="mt-2 flex gap-2">
             <button
               type="button"
-              onClick={handleKick}
+              onClick={run}
               disabled={pending}
               className="rounded bg-red-700 px-3 py-1 text-white hover:bg-red-800 disabled:opacity-60"
             >

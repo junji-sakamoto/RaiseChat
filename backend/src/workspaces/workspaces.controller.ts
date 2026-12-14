@@ -9,7 +9,6 @@ import {
 } from "@nestjs/common";
 import { CurrentUser } from "../auth/session.guard.js";
 import type {
-  ChannelSummary,
   Me,
   WorkspaceMember,
   WorkspaceSummary,
@@ -66,13 +65,5 @@ export class WorkspacesController {
     @Param("userId", new ZodPipe(idSchema)) userId: string,
   ): Promise<void> {
     return this.workspaces.kick(user.id, workspaceId, userId);
-  }
-
-  @Get(":workspaceId/channels")
-  channels(
-    @CurrentUser() user: Me,
-    @Param("workspaceId", new ZodPipe(idSchema)) workspaceId: string,
-  ): Promise<ChannelSummary[]> {
-    return this.workspaces.channels(user.id, workspaceId);
   }
 }

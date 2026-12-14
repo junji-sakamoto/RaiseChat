@@ -43,3 +43,17 @@ export type ChannelSummary = {
   /** 自動で作られる general だけ true */
   isDefault: boolean;
 };
+
+/** 「チャンネルを探す」に出す、パブリックチャンネル */
+export type BrowseChannel = {
+  id: string;
+  name: string | null;
+  /** 自分が参加しているか */
+  joined: boolean;
+};
+
+export type ChannelMember = {
+  id: string;
+  loginId: string;
+  displayName: string;
+};
