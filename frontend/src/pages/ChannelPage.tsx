@@ -3,6 +3,7 @@ import { Navigate, useParams } from "react-router";
 import { channelsQuery } from "../api/channels";
 import { ChannelHeader } from "../channels/ChannelHeader";
 import { QueryPending } from "../components/QueryPending";
+import { Conversation } from "../messages/Conversation";
 
 /** 中央の会話。URLにチャンネルがないときや、参加していないときは general へ移動する */
 export function ChannelPage() {
@@ -26,9 +27,11 @@ export function ChannelPage() {
         workspaceId={workspaceId}
         channel={channel}
       />
-      <p className="m-auto p-6 text-center text-slate-600">
-        メッセージの機能は、次のフェーズで追加します。
-      </p>
+      <Conversation
+        key={`conversation-${channel.id}`}
+        workspaceId={workspaceId}
+        channelId={channel.id}
+      />
     </>
   );
 }

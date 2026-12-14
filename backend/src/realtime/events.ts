@@ -1,6 +1,9 @@
 // frontend/src/realtime/events.ts にも同じ型がある。変えたら両方を直す
 
+import type { Message } from "../common/api-types.js";
+
 type ChannelRef = { workspaceId: string; channelId: string };
+type MessageEvent = { workspaceId: string; message: Message };
 
 /** サーバーからブラウザへ届くイベントの一覧(docs/05-api.md) */
 export type ServerToClientEvents = {
@@ -15,6 +18,9 @@ export type ServerToClientEvents = {
   "channel:joined": (data: { workspaceId: string }) => void;
   "channel:members-changed": (data: ChannelRef) => void;
   "channel:deleted": (data: ChannelRef) => void;
+  "message:created": (data: MessageEvent) => void;
+  "message:updated": (data: MessageEvent) => void;
+  "message:deleted": (data: MessageEvent) => void;
 };
 
 /** 書き込みはHTTPのAPIで受けるため、ブラウザから送るイベントはない */

@@ -27,6 +27,7 @@ model User {
   ownedWorkspaces  Workspace[]
   workspaceMembers WorkspaceMember[]
   channelMembers   ChannelMember[]
+  messages         Message[]
 }
 
 model Session {
@@ -82,6 +83,7 @@ model Channel {
   isDefault   Boolean         @default(false)
   createdAt   DateTime        @default(now()) @db.Timestamptz(3)
   members     ChannelMember[]
+  messages    Message[]
 
   @@unique([workspaceId, name])
 }
@@ -98,4 +100,21 @@ model ChannelMember {
 
   @@id([channelId, userId])
   @@index([userId])
+}
+
+/// メッセージ。削除しても行は残し、本文を空にして印を付ける
+model Message {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  channelId String    @db.Uuid
+  channel   Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  authorId  String    @db.Uuid
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  /// 本文(Markdown)
+  body      String
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  editedAt  DateTime? @db.Timestamptz(3)
+  deletedAt DateTime? @db.Timestamptz(3)
+
+  @@index([channelId, createdAt])
+  @@index([authorId])
 }

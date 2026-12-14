@@ -10,6 +10,7 @@ import { ApiErrorFilter } from "./common/api-error.filter.js";
 import { OriginGuard } from "./common/origin.guard.js";
 import { HealthController } from "./health/health.controller.js";
 import { MeController } from "./me/me.controller.js";
+import { MessagesModule } from "./messages/messages.module.js";
 import { PermissionsModule } from "./permissions/permissions.module.js";
 import { PrismaModule } from "./prisma/prisma.module.js";
 import { RealtimeModule } from "./realtime/realtime.module.js";
@@ -52,6 +53,7 @@ const frontend =
     AuthModule,
     WorkspacesModule,
     ChannelsModule,
+    MessagesModule,
     ...frontend,
   ],
   controllers: [HealthController, MeController],

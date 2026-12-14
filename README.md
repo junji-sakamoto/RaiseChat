@@ -8,7 +8,7 @@ Slack風のチームチャットアプリです。ワークスペースの中に
 
 しばらく使われていないと停止するため、最初の表示に約1分かかることがあります。
 
-> **現在の状況**: 新規登録、ログイン、ワークスペースとチャンネルの作成、メンバーの招待とキックができます。メッセージはこれから実装します。進捗は [docs/06-tasks.md](docs/06-tasks.md) を参照してください。
+> **現在の状況**: 新規登録、ログイン、ワークスペースとチャンネルの作成、メンバーの招待とキック、チャンネルでの会話(送信、編集、削除、Markdown)ができます。DMはこれから実装します。進捗は [docs/06-tasks.md](docs/06-tasks.md) を参照してください。
 
 ## 作成する機能
 
@@ -55,6 +55,7 @@ Slack風のチームチャットアプリです。ワークスペースの中に
 | React Router | `react-router` | 8.5.4 | URLと画面の対応 |
 | TanStack Query | `@tanstack/react-query` | 5.108.7 | 取得したデータの保持と更新 |
 | Socket.IO | `socket.io-client` | 4.8.4 | 配信の受け取り |
+| Markdownの表示 | `react-markdown`、`remark-gfm`、`remark-breaks` | 10.1.0、4.0.1、4.0.0 | 本文の表示。表や打ち消し線、改行にも対応 |
 | Zod | `zod` | 4.6.7 | 入力の検証 |
 | Vite | `vite`、`@vitejs/plugin-react` | 8.4.2、6.3.1 | 開発用の起動とビルド |
 | Tailwind CSS | `tailwindcss`、`@tailwindcss/vite` | 4.3.5 | 見た目の指定 |
@@ -100,7 +101,6 @@ Slack風のチームチャットアプリです。ワークスペースの中に
 
 | 技術 | 用途 | 時期 |
 |---|---|---|
-| react-markdown、remark-gfm | Markdownの表示 | フェーズ4 |
 | Playwright | 画面操作の自動テスト | フェーズ4 |
 | Supabaseのファイル保存 | 公開時の画像、動画の保存 | フェーズ7 |
 

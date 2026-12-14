@@ -57,3 +57,22 @@ export type ChannelMember = {
   loginId: string;
   displayName: string;
 };
+
+export type Message = {
+  id: string;
+  channelId: string;
+  author: { id: string; loginId: string; displayName: string };
+  /** 本文(Markdown)。削除されたときは空 */
+  body: string;
+  /** 日時は、2026-12-14T01:23:45.678Z の形の文字列 */
+  createdAt: string;
+  editedAt: string | null;
+  isDeleted: boolean;
+};
+
+/** 会話の一部。新しい順に並ぶ */
+export type MessagePage = {
+  messages: Message[];
+  /** さらに古いメッセージがあるか */
+  hasMore: boolean;
+};

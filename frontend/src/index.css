@@ -3,3 +3,46 @@
 body {
   font-family: "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
 }
+
+/* メッセージの本文。Markdownから作られた要素に、まとめて見た目を付ける */
+@layer components {
+  .message-body {
+    overflow-wrap: anywhere;
+
+    > * + * {
+      @apply mt-2;
+    }
+    a {
+      @apply text-blue-700 underline;
+    }
+    ul {
+      @apply list-disc pl-6;
+    }
+    ol {
+      @apply list-decimal pl-6;
+    }
+    blockquote {
+      @apply border-l-4 border-slate-300 pl-3 text-slate-600;
+    }
+    code {
+      @apply rounded bg-slate-200 px-1 py-0.5 font-mono text-sm;
+    }
+    pre {
+      @apply overflow-x-auto rounded bg-slate-800 p-3 text-slate-100;
+      overflow-wrap: normal;
+    }
+    pre code {
+      @apply bg-transparent p-0;
+    }
+    th,
+    td {
+      @apply border border-slate-300 px-2 py-1 text-left;
+    }
+    th {
+      @apply bg-slate-100;
+    }
+    hr {
+      @apply border-slate-300;
+    }
+  }
+}

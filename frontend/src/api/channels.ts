@@ -22,9 +22,13 @@ export const browseQuery = (workspaceId: string) =>
       ),
   });
 
+/** ワークスペースの中の、すべてのチャンネルの参加者 */
+export const allChannelMembersKey = (workspaceId: string) =>
+  [...workspaceKey(workspaceId), "channel-members"] as const;
+
 export const channelMembersQuery = (workspaceId: string, channelId: string) =>
   queryOptions({
-    queryKey: [...workspaceKey(workspaceId), "channel-members", channelId],
+    queryKey: [...allChannelMembersKey(workspaceId), channelId],
     queryFn: () =>
       request<ChannelMember[]>(`/api/channels/${channelId}/members`),
   });
