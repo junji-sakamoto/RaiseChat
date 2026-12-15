@@ -8,9 +8,18 @@ export type AuthState =
 
 export const AuthContext = createContext<AuthState | null>(null);
 
+/** 本人の情報を書き換える。プロフィールを変えたときに使う */
+export const SetUserContext = createContext<((user: Me) => void) | null>(null);
+
 export function useAuth(): AuthState {
   const value = useContext(AuthContext);
   if (!value) throw new Error("useAuth は AuthProvider の中で使ってください");
+  return value;
+}
+
+export function useSetUser(): (user: Me) => void {
+  const value = useContext(SetUserContext);
+  if (!value) throw new Error("useSetUser は AuthProvider の中で使ってください");
   return value;
 }
 

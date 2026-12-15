@@ -11,14 +11,15 @@ import { CreateChannelModal } from "../channels/CreateChannelModal";
 import { StartDmModal } from "../channels/StartDmModal";
 import { notify } from "../channels/unread";
 import { usePageVisible } from "../channels/use-page-visible";
+import { Avatar, StatusEmoji } from "../components/Avatar";
 import { LogoutButton } from "../components/LogoutButton";
 import { QueryPending } from "../components/QueryPending";
+import { ProfileModal } from "../profile/ProfileModal";
 import { MembersModal } from "./MembersModal";
 
 /** チャット画面の枠組み(docs/02-screens.md の3)。中央には、開いているチャンネルを表示する */
 export function WorkspaceLayout() {
   const { workspaceId } = useParams();
-  const user = useUser();
   const workspaces = useQuery(workspacesQuery);
   const workspace = workspaces.data?.find(({ id }) => id === workspaceId);
 
@@ -36,7 +37,7 @@ export function WorkspaceLayout() {
           RaiseChat
         </Link>
         <div className="flex min-w-0 items-center gap-4">
-          <span className="truncate text-sm">{user.displayName}</span>
+          <ProfileButton />
           <LogoutButton />
         </div>
       </header>
@@ -201,5 +202,26 @@ function ChannelLinks({
         );
       })}
     </ul>
+  );
+}
+
+/** 右上の自分の名前。押すとプロフィール設定を開く */
+function ProfileButton() {
+  const user = useUser();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={`${user.displayName}(プロフィールを変える)`}
+        className="flex min-w-0 items-center gap-2 rounded px-2 py-1 text-sm hover:bg-slate-100"
+      >
+        <Avatar user={user} size="sm" />
+        <span className="truncate">{user.displayName}</span>
+        <StatusEmoji user={user} />
+      </button>
+      {open && <ProfileModal onClose={() => setOpen(false)} />}
+    </>
   );
 }

@@ -1,6 +1,6 @@
 // frontend/src/realtime/events.ts にも同じ型がある。変えたら両方を直す
 
-import type { Message } from "../common/api-types.js";
+import type { Message, UserSummary } from "../common/api-types.js";
 
 type ChannelRef = { workspaceId: string; channelId: string };
 type MessageEvent = { workspaceId: string; message: Message };
@@ -23,6 +23,8 @@ export type ServerToClientEvents = {
   "message:created": (data: MessageEvent) => void;
   "message:updated": (data: MessageEvent) => void;
   "message:deleted": (data: MessageEvent) => void;
+  /** プロフィールが変わった。本人と、同じワークスペースの人に届く */
+  "user:updated": (data: { user: UserSummary }) => void;
 };
 
 /** 書き込みはHTTPのAPIで受けるため、ブラウザから送るイベントはない */

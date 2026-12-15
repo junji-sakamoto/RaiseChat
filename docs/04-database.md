@@ -37,7 +37,7 @@ erDiagram
 | loginId | ログインとメンションに使うID。重複不可 |
 | passwordHash | ハッシュ化したパスワード |
 | displayName | 表示名 |
-| avatarKey? | アバター画像の保存場所 |
+| avatarKey? | アバター画像の保存場所。`avatars/ユーザーのID/ランダムなID.拡張子`。拡張子は中身から判定した種類で、表示のときの種類に使う。替えるたびに新しい名前で保存し、前のファイルは消す |
 | statusEmoji?、statusText? | ステータス |
 
 ### Session(ログイン状態)

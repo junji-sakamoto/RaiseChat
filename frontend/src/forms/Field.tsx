@@ -8,6 +8,7 @@ export function Field({
   autoComplete = "off",
   hint,
   error,
+  defaultValue,
 }: {
   name: string;
   label: string;
@@ -15,6 +16,8 @@ export function Field({
   autoComplete?: string;
   hint?: string;
   error?: string;
+  /** 最初に入れておく値 */
+  defaultValue?: string;
 }) {
   const id = useId();
   const noteId = `${id}-note`;
@@ -27,6 +30,7 @@ export function Field({
         id={id}
         name={name}
         type={type}
+        defaultValue={defaultValue}
         autoComplete={autoComplete}
         autoCapitalize="none"
         spellCheck={false}

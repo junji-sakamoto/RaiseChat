@@ -10,6 +10,13 @@ const BACKEND_DIR = fileURLToPath(new URL("../../", import.meta.url));
 const BUCKET = "files";
 // 期限つきURLの有効な時間。権限を確かめた直後に使うだけなので短くする
 const SIGNED_URL_SECONDS = 60;
+// serve() が付ける見出し。エラーを返すときは外す
+const SERVE_HEADERS = [
+  "Content-Type",
+  "Content-Disposition",
+  "Content-Security-Policy",
+  "Cache-Control",
+];
 
 /**
  * ファイル本体の保存先。PC内とSupabaseを、環境変数 FILE_STORAGE で切り替える。
@@ -20,6 +27,34 @@ export abstract class StorageService {
   /** 権限を確かめた後に呼ぶ。ファイルを返すか、期限つきURLへ移動させる */
   abstract send(key: string, response: Response): Promise<void>;
   protected abstract removeAll(keys: string[]): Promise<void>;
+
+  /**
+   * 権限を確かめた後で、利用者が置いたファイルを表示させる。
+   * スクリプトを動かさない見出しを付ける。失敗したときは見出しを外して、エラーの返事に任せる
+   */
+  async serve(
+    key: string,
+    response: Response,
+    file: { mimeType: string; fileName: string },
+  ): Promise<void> {
+    response.set({
+      "Content-Type": file.mimeType,
+      // ダウンロードさせずにその場で表示する。保存するときは元の名前を使う
+      "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
+      // 万一中身がページとして開かれても、スクリプトを動かさない
+      "Content-Security-Policy": "sandbox",
+      // 本人のブラウザにだけ、短い間覚えさせる。キックの後も長く見え続けないようにする
+      "Cache-Control": "private, max-age=60",
+    });
+    try {
+      await this.send(key, response);
+    } catch (error) {
+      if (!response.headersSent) {
+        for (const name of SERVE_HEADERS) response.removeHeader(name);
+      }
+      throw error;
+    }
+  }
 
   /**
    * 削除する。失敗してもログに残すだけで、処理は止めない。

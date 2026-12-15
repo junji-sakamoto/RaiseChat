@@ -8,6 +8,7 @@ export const me = {
   id: "1",
   loginId: "tanaka",
   displayName: "田中",
+  avatarUrl: null,
   statusEmoji: null,
   statusText: null,
 };
