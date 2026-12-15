@@ -225,4 +225,4 @@
 
 - [x] 公開URLの停止(Renderの「Suspend」。手順は [09-deploy.md](09-deploy.md#6-停止と再開))
 - [x] 機能の紹介の動画(テロップつきのMP4とGIF。[10-demo.md](10-demo.md))
-- [ ] READMEに、まとめの動画を貼る
+- [x] READMEに、まとめの動画を貼る

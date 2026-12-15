@@ -12,7 +12,9 @@ Slack風のチームチャットアプリです。ワークスペースの中に
 
 主な機能を、操作の説明のテロップつきで紹介します(約2分50秒)。
 
-[まとめの動画(MP4)を開く](docs/demo/00-overview.mp4)
+https://github.com/user-attachments/assets/6f97e931-ea4b-4cd7-b2e3-c59f133d7a17
+
+再生されないときは、[まとめの動画(MP4)を開く](docs/demo/00-overview.mp4)から見られます。
 
 ![2人の画面を並べた、リアルタイムの会話](docs/demo/02-realtime.gif)
 
