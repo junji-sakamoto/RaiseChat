@@ -41,7 +41,18 @@
 | GET | `/api/me` | 自分の情報 | 本人 | A-4 |
 | PATCH | `/api/me` | 表示名、ステータスの変更 | 本人 | A-4 |
 | PUT | `/api/me/avatar` | アバターの変更 | 本人 | A-4 |
+| DELETE | `/api/me/avatar` | アバターを外す | 本人 | A-4 |
 | GET | `/api/users/:userId/avatar` | アバター画像 | 同じワークスペースの人 | A-4 |
+
+### プロフィール
+
+`PATCH /api/me` は `{ "displayName", "statusEmoji", "statusText" }` をすべて送る。表示名は1〜30文字、ステータスの絵文字は1つ、文は100文字まで(絵文字なども見た目の1文字で数える)。前後の空白は除き、ステータスは空にすると消える。改行などの特殊な文字は400。
+
+アバターは `multipart/form-data` で、`file` という名前で1つ送る。画像(JPEG、PNG、GIF、WebP)だけで、種類は中身で判定し、5MBまで。対象外は400、大きすぎるものは413。プロフィールを変える3つのAPIは、どれも変わった後の本人の情報を返す。
+
+人の情報は、どのAPIでも同じ形(`UserSummary`)で返す: `{ "id", "loginId", "displayName", "avatarUrl", "statusEmoji", "statusText" }`。`avatarUrl` は `/api/users/{id}/avatar?v=…` で、画像を替えるとURLも変わる。アバターがなければ `null`。本人の情報、メンバー一覧、メッセージの投稿者がこの形。DMの相手、チャンネルの参加者、リアクション、メンションは、名前など一部だけを返す。
+
+アバター画像は、本人と、同じワークスペースのメンバーだけが開ける。それ以外の人と、アバターがない人は、どちらも同じ404。表示の扱いは添付ファイルと同じ。
 
 動作確認の `GET /api/health` は、`{ "status": "ok", "database": "ok", "redis": "ok" }` を返す。データベースにつながらないと503になる。Redisはなくても動くため、使えなくても200のままで、`redis` が `unavailable`(つながらない)か `off`(設定なし)になる。
 
@@ -128,6 +139,6 @@
 | `workspace:joined` | user | 自分が招待された、作成した |
 | `workspace:removed` | user | 自分がキックされた |
 | `workspace:members-changed` | workspace | メンバーの増減 |
-| `user:updated` | workspace | プロフィールの変更 |
+| `user:updated` | user と workspace | プロフィールの変更。本人と、所属する全ワークスペースのメンバーに1回ずつ届く |
 
-`message:` で始まるイベントには、変わった後のメッセージ全体(`{ workspaceId, message }`)が入る。ほかのイベントは、どこが変わったかだけを知らせる。
+`message:` で始まるイベントには、変わった後のメッセージ全体(`{ workspaceId, message }`)が入る。`user:updated` には、変わった後の人の情報(`{ user }`)が入る。画面は、メッセージを取り直さずに、覚えている投稿者などの名前を書き換え、一覧は取り直す。ほかのイベントは、どこが変わったかだけを知らせる。

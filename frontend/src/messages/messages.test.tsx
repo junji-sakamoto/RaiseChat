@@ -5,7 +5,14 @@ import type { Message } from "../api/types";
 import { fakeSocket } from "../test/fake-socket";
 import { me, noUnread, open } from "../test/open";
 
-const sato = { id: "2", loginId: "sato", displayName: "佐藤" };
+const sato = {
+  id: "2",
+  loginId: "sato",
+  displayName: "佐藤",
+  avatarUrl: null,
+  statusEmoji: null,
+  statusText: null,
+};
 const suzuki = { id: "3", loginId: "suzuki", displayName: "鈴木" };
 
 /** 古い順。仮のバックエンドの中身 */

@@ -5,7 +5,13 @@ import {
   type QueryKey,
 } from "@tanstack/react-query";
 import { request } from "./client";
-import type { Attachment, Message, MessagePage, ThreadPage } from "./types";
+import type {
+  Attachment,
+  Message,
+  MessagePage,
+  ThreadPage,
+  UserSummary,
+} from "./types";
 import { workspaceKey } from "./workspaces";
 
 type Pages<Page extends MessagePage> = InfiniteData<Page, unknown>;
@@ -173,6 +179,52 @@ export function applyMessage(
     queryClient,
     threadQuery(workspaceId, message.id).queryKey,
     (data) => putParent(data, message),
+  );
+}
+
+/** 1件の中の、この人の名前とプロフィールを書き換える。関係なければ同じものを返す */
+function renameIn(message: Message, user: UserSummary): Message {
+  const isTarget = ({ id }: { id: string }) => id === user.id;
+  const touched =
+    isTarget(message.author) ||
+    message.mentions.some(isTarget) ||
+    message.reactions.some(({ users }) => users.some(isTarget));
+  if (!touched) return message;
+  const rename = <Person extends { id: string; displayName: string }>(
+    person: Person,
+  ): Person =>
+    isTarget(person) ? { ...person, displayName: user.displayName } : person;
+  return {
+    ...message,
+    author: isTarget(message.author) ? user : message.author,
+    mentions: message.mentions.map(rename),
+    reactions: message.reactions.map((reaction) => ({
+      ...reaction,
+      users: reaction.users.map(rename),
+    })),
+  };
+}
+
+/**
+ * プロフィールの変更を、覚えている全ワークスペースの会話とスレッドに反映する。
+ * メッセージは数が多いため取り直さない。投稿者、メンション、リアクションの名前を書き換える
+ */
+export function applyUser(queryClient: QueryClient, user: UserSummary): void {
+  queryClient.setQueriesData<Pages<MessagePage | ThreadPage>>(
+    {
+      predicate: ({ queryKey }) =>
+        queryKey[0] === "workspace" &&
+        (queryKey[2] === "messages" || queryKey[2] === "threads"),
+    },
+    (data) =>
+      data && {
+        ...data,
+        pages: data.pages.map((page) => ({
+          ...page,
+          messages: page.messages.map((message) => renameIn(message, user)),
+          ...("parent" in page && { parent: renameIn(page.parent, user) }),
+        })),
+      },
   );
 }
 

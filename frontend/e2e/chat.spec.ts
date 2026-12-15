@@ -146,9 +146,24 @@ test("登録からログイン、会話、DM、キックまで", async ({ browse
     expect((await member.request.get(imageUrl)).status()).toBe(200);
   });
 
+  await test.step("表示名を変えると、再読み込みなしで相手の画面の名前も変わる", async () => {
+    await member
+      .getByRole("button", { name: /プロフィールを変える/ })
+      .click();
+    const dialog = member.getByRole("dialog", { name: "プロフィール" });
+    await dialog.getByLabel("表示名").fill("新しい名前");
+    await dialog.getByLabel("ステータスの絵文字").fill("🍵");
+    await button(member, "保存する").click();
+    await expect(dialog).toBeHidden();
+    await expect(member.getByRole("banner")).toContainText("新しい名前");
+    // 相手が付けたリアクションの、押した人の名前が変わる
+    await expect(owner.getByTitle("新しい名前")).toBeVisible();
+  });
+
   await test.step("キックすると、相手は見られなくなり、DMも送れなくなる", async () => {
     await button(owner, "メンバー管理").click();
-    await button(owner, `${memberId}をキック`).click();
+    // 表示名を変えたので、新しい名前で探す
+    await button(owner, "新しい名前をキック").click();
     await button(owner, "キックする").click();
     await expect(member).toHaveURL("/workspaces");
     await expect(member.getByText(/メンバーではありません/)).toBeVisible();

@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { WorkspaceMember } from "../api/types";
 import { membersQuery, workspacesApi } from "../api/workspaces";
+import { Avatar, StatusEmoji } from "../components/Avatar";
 import { Modal } from "../components/Modal";
 import { QueryPending } from "../components/QueryPending";
 import { Field } from "../forms/Field";
@@ -100,10 +101,15 @@ function MemberRow({
   return (
     <li className="py-2">
       <div className="flex items-center justify-between gap-4">
-        <p className="min-w-0 break-words">
-          {member.displayName}
-          <span className="ml-2 text-sm text-slate-500">@{member.loginId}</span>
-        </p>
+        <div className="flex min-w-0 items-center gap-3">
+          <Avatar user={member} />
+          <p className="min-w-0 break-words">
+            {member.displayName} <StatusEmoji user={member} />
+            <span className="ml-2 text-sm text-slate-500">
+              @{member.loginId}
+            </span>
+          </p>
+        </div>
         {member.isOwner ? (
           <span className="shrink-0 text-sm text-slate-500">オーナー</span>
         ) : (

@@ -140,7 +140,7 @@ Socket.IOの「部屋」を使い、部屋に入っている接続だけに配�
 | 場所 | 役割 |
 |---|---|
 | `auth/` | 新規登録、ログイン、セッション。`session.guard.ts` が全APIのログインを確認する |
-| `me/`、`health/` など | 機能ごとのAPI。入口は `*.controller.ts`、本体の処理は `*.service.ts` |
+| `me/`、`health/` など | 機能ごとのAPI。入口は `*.controller.ts`、本体の処理は `*.service.ts`。`me/` はプロフィールとアバター |
 | `realtime/` | Socket.IOの接続と配信 |
 | `prisma/` | データベースへの接続 |
 | `redis/` | Redisへの接続。止まっているときの扱いもここにまとめる |
@@ -149,12 +149,12 @@ Socket.IOの「部屋」を使い、部屋に入っている接続だけに配�
 | `workspaces/` | ワークスペースの作成、メンバーの招待とキック |
 | `channels/` | チャンネルの作成、削除、参加、招待と、DM(`dms.service.ts`)、未読の件数と既読(`unread.service.ts`) |
 | `messages/` | 会話とスレッドの取得、メッセージの送信、編集、削除、リアクション。メンションの取り出しは `mentions.ts` |
-| `attachments/` | 添付のアップロードと表示。種類の判定は `file-type.ts` |
+| `attachments/` | 添付のアップロードと表示。種類の判定は `file-type.ts`(アバターでも使う) |
 | `storage/` | ファイル本体の保存。環境変数 `FILE_STORAGE` で、PC内(`local`)とSupabase(`supabase`)を切り替える |
 
 表の定義とマイグレーションは `backend/prisma/` に置く。
 
-入力ルールとAPIの型は、両方に同じものを置いている(`name-schema.ts`、`auth-schema.ts`、`workspace-schema.ts`、`channel-schema.ts`、`message-schema.ts`、`mentions.ts`、`events.ts`、`api-types.ts` と `types.ts`)。必ず守るのはバックエンド側で、フロントエンド側は間違いを早く知らせるために使う。片方を変えたら、もう片方も変える。
+入力ルールとAPIの型は、両方に同じものを置いている(`name-schema.ts`、`auth-schema.ts`、`workspace-schema.ts`、`channel-schema.ts`、`message-schema.ts`、`profile-schema.ts`、`mentions.ts`、`events.ts`、`api-types.ts` と `types.ts`)。必ず守るのはバックエンド側で、フロントエンド側は間違いを早く知らせるために使う。片方を変えたら、もう片方も変える。
 
 APIの処理は、どれも同じ順番にする: **ログイン確認 → 入力の検証 → 権限確認 → 処理 → 配信 → 返事**
 
@@ -209,6 +209,8 @@ APIの処理は、どれも同じ順番にする: **ログイン確認 → 入�
 1. **Redisには、消えてもよいものだけを置く。** 正しいデータは必ずPostgreSQLに置く
 2. **Redisが止まっても、アプリは動き続ける。** `RedisService` の `attempt()` を使い、失敗したら別の方法で続ける
 3. **権限、所属、未読の件数、メッセージはRedisに覚えさせない。** 古い情報が残ると、キックした人に会話が見えるなどの問題になる。遅いと測って分かったら、まず索引やSQLを見直す
+
+ログイン確認の結果には本人のプロフィールも入る。プロフィールを変えたときは、その人の覚えていた結果を消すため、すぐに新しい内容になる。Redisが止まっていて消せないときは、最大60秒古い内容が返る。覚える形を変えたら、キーの番号(今は `session3:`)を上げ、前の形で覚えた分を読まないようにする。
 
 ログアウトすると、覚えていた結果を「無効」の印で上書きするため、すぐに使えなくなる。ただし、その瞬間にRedisが止まっていると印を付けられず、復旧後に最大60秒使えることがある。
 

@@ -10,7 +10,7 @@ import { ChannelsModule } from "./channels/channels.module.js";
 import { ApiErrorFilter } from "./common/api-error.filter.js";
 import { OriginGuard } from "./common/origin.guard.js";
 import { HealthController } from "./health/health.controller.js";
-import { MeController } from "./me/me.controller.js";
+import { ProfileModule } from "./me/profile.module.js";
 import { MessagesModule } from "./messages/messages.module.js";
 import { PermissionsModule } from "./permissions/permissions.module.js";
 import { PrismaModule } from "./prisma/prisma.module.js";
@@ -58,9 +58,10 @@ const frontend =
     ChannelsModule,
     MessagesModule,
     AttachmentsModule,
+    ProfileModule,
     ...frontend,
   ],
-  controllers: [HealthController, MeController],
+  controllers: [HealthController],
   providers: [
     { provide: APP_FILTER, useClass: ApiErrorFilter },
     // 書いた順に動く: 送信元の確認 → ログインの確認

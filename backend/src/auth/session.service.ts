@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { Injectable } from "@nestjs/common";
 import type { Me } from "../common/api-types.js";
+import { toUserSummary, userColumns } from "../common/user-summary.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { RedisService } from "../redis/redis.service.js";
 
@@ -23,7 +24,7 @@ function hashToken(token: string): string {
 
 // Cookieの文字列そのものは、Redisにも入れない。
 // Sessionの形を変えたら番号も変え、前の形で覚えた分を読まないようにする
-const cacheKey = (tokenHash: string) => `session2:${tokenHash}`;
+const cacheKey = (tokenHash: string) => `session3:${tokenHash}`;
 
 @Injectable()
 export class SessionService {
@@ -62,20 +63,16 @@ export class SessionService {
       select: {
         id: true,
         expiresAt: true,
-        user: {
-          select: {
-            id: true,
-            loginId: true,
-            displayName: true,
-            statusEmoji: true,
-            statusText: true,
-          },
-        },
+        user: { select: userColumns },
       },
     });
     if (!found) return null;
 
-    const session: Session = { ...found, expiresAt: found.expiresAt.getTime() };
+    const session: Session = {
+      id: found.id,
+      user: toUserSummary(found.user),
+      expiresAt: found.expiresAt.getTime(),
+    };
     // ログインの期限を過ぎてまで覚えておかない
     const cacheMs = Math.min(CACHE_MS, session.expiresAt - Date.now());
     if (cacheMs > 0) {
@@ -93,6 +90,21 @@ export class SessionService {
       where: { id, expiresAt: { gt: new Date() } },
     });
     return count > 0;
+  }
+
+  /**
+   * この人について覚えているログイン確認の結果を消す。プロフィールを変えた後に呼ぶ。
+   * Redisが使えないときは消せないが、覚えておく時間(1分)が過ぎれば新しい内容になる
+   */
+  async forgetUser(userId: string): Promise<void> {
+    const sessions = await this.prisma.session.findMany({
+      where: { userId },
+      select: { tokenHash: true },
+    });
+    if (sessions.length === 0) return;
+    await this.redis.attempt((redis) =>
+      redis.del(...sessions.map(({ tokenHash }) => cacheKey(tokenHash))),
+    );
   }
 
   /** ログイン状態を消す。先にデータベースから消し、覚えていた分を無効の印で上書きする */

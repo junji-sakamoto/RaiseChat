@@ -11,6 +11,7 @@ import {
   isForeignKeyViolation,
   isRecordNotFound,
 } from "../common/prisma-errors.js";
+import { toUserSummary, userColumns } from "../common/user-summary.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import {
   channelNotFound,
@@ -31,7 +32,7 @@ const PAGE_SIZE = 50;
 const columns = {
   id: true,
   channelId: true,
-  author: { select: { id: true, loginId: true, displayName: true } },
+  author: { select: userColumns },
   body: true,
   createdAt: true,
   editedAt: true,
@@ -67,6 +68,7 @@ function groupReactions(rows: Row["reactions"]): Reaction[] {
 }
 
 const toMessage = ({
+  author,
   createdAt,
   editedAt,
   deletedAt,
@@ -76,6 +78,7 @@ const toMessage = ({
   ...message
 }: Row): Message => ({
   ...message,
+  author: toUserSummary(author),
   createdAt: createdAt.toISOString(),
   editedAt: editedAt?.toISOString() ?? null,
   isDeleted: deletedAt !== null,

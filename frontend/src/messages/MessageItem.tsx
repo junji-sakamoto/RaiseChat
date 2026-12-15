@@ -2,6 +2,7 @@ import { memo, useState } from "react";
 import { messagesApi } from "../api/messages";
 import type { ChannelMember, Message } from "../api/types";
 import { useUser } from "../auth/auth-context";
+import { Avatar, StatusEmoji } from "../components/Avatar";
 import { Modal } from "../components/Modal";
 import { useAction } from "../forms/use-action";
 import { Attachments } from "./Attachments";
@@ -39,17 +40,13 @@ export const MessageItem = memo(function MessageItem({
 
   return (
     <li className="group relative flex gap-3 px-4 py-2 hover:bg-slate-50">
-      <span
-        aria-hidden="true"
-        className="flex size-9 shrink-0 items-center justify-center rounded bg-slate-300 font-bold"
-      >
-        {[...author.displayName][0]}
-      </span>
+      <Avatar user={author} />
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-baseline gap-x-2">
           <span className="min-w-0 font-bold break-words">
             {author.displayName}
           </span>
+          <StatusEmoji user={author} />
           <time dateTime={createdAt} className="text-xs text-slate-500">
             {time.format(new Date(createdAt))}
           </time>

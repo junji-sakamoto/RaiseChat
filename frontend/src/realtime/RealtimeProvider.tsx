@@ -8,9 +8,9 @@ import {
   refreshChannels,
   removeChannel,
 } from "../api/channels";
-import { applyMessage } from "../api/messages";
+import { applyMessage, applyUser } from "../api/messages";
 import { membersQuery, workspaceKey, workspacesQuery } from "../api/workspaces";
-import { useUser } from "../auth/auth-context";
+import { useSetUser, useUser } from "../auth/auth-context";
 import type { ClientToServerEvents, ServerToClientEvents } from "./events";
 
 const RETRY_MS = 3000;
@@ -19,6 +19,7 @@ const RETRY_MS = 3000;
 export function RealtimeProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const userId = useUser().id;
+  const setUser = useSetUser();
   const [offline, setOffline] = useState(false);
 
   useEffect(() => {
@@ -111,13 +112,25 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       applyMessage(queryClient, workspaceId, message, false);
       refreshUnread(workspaceId);
     });
+    // プロフィールの変更。一覧は取り直し、メッセージは書き換える
+    socket.on("user:updated", ({ user }) => {
+      if (user.id === userId) setUser(user);
+      applyUser(queryClient, user);
+      void queryClient.invalidateQueries({
+        predicate: ({ queryKey }) =>
+          queryKey[0] === "workspace" &&
+          ["members", "channels", "channel-members"].includes(
+            String(queryKey[2]),
+          ),
+      });
+    });
 
     return () => {
       window.clearTimeout(timer);
       socket.off();
       socket.disconnect();
     };
-  }, [queryClient, userId]);
+  }, [queryClient, userId, setUser]);
 
   return (
     <>

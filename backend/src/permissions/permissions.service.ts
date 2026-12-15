@@ -161,6 +161,35 @@ export class PermissionsService {
     return attachment;
   }
 
+  /**
+   * アバターを見てよいか。本人と、同じワークスペースのメンバーだけ。
+   * それ以外とアバターがない人は、どちらも同じ404を返す
+   */
+  async requireAvatarViewer(
+    viewerId: string,
+    userId: string,
+  ): Promise<{ avatarKey: string }> {
+    const user = await this.prisma.user.findFirst({
+      where: {
+        id: userId,
+        avatarKey: { not: null },
+        OR: [
+          { id: viewerId },
+          {
+            workspaceMembers: {
+              some: { workspace: { members: { some: { userId: viewerId } } } },
+            },
+          },
+        ],
+      },
+      select: { avatarKey: true },
+    });
+    if (!user?.avatarKey) {
+      throw new ApiError(404, "NOT_FOUND", "画像が見つかりません");
+    }
+    return { avatarKey: user.avatarKey };
+  }
+
   /** 自分のメッセージか。他人のメッセージは、オーナーでも編集や削除ができない */
   async requireMessageAuthor(userId: string, messageId: string): Promise<void> {
     const { authorId } = await this.requireMessageReader(userId, messageId);

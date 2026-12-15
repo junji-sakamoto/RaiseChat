@@ -5,6 +5,7 @@ import type {
   WorkspaceSummary,
 } from "../common/api-types.js";
 import { isUniqueViolation } from "../common/prisma-errors.js";
+import { toUserSummary, userColumns } from "../common/user-summary.js";
 import { PermissionsService } from "../permissions/permissions.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { RealtimeGateway } from "../realtime/realtime.gateway.js";
@@ -74,20 +75,10 @@ export class WorkspacesService {
     const members = await this.prisma.workspaceMember.findMany({
       where: { workspaceId },
       orderBy: [{ createdAt: "asc" }, { userId: "asc" }],
-      select: {
-        user: {
-          select: {
-            id: true,
-            loginId: true,
-            displayName: true,
-            statusEmoji: true,
-            statusText: true,
-          },
-        },
-      },
+      select: { user: { select: userColumns } },
     });
     return members.map(({ user }) => ({
-      ...user,
+      ...toUserSummary(user),
       isOwner: user.id === ownerId,
     }));
   }

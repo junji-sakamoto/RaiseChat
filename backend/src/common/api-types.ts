@@ -10,14 +10,19 @@ export type ApiErrorBody = {
   };
 };
 
-/** ログイン中の本人の情報。パスワードなどの秘密は含めない */
-export type Me = {
+/** 人のプロフィール。パスワードなどの秘密は含めない */
+export type UserSummary = {
   id: string;
   loginId: string;
   displayName: string;
+  /** アバター画像のURL。画像を変えるとURLも変わる。なければ空 */
+  avatarUrl: string | null;
   statusEmoji: string | null;
   statusText: string | null;
 };
+
+/** ログイン中の本人の情報 */
+export type Me = UserSummary;
 
 export type WorkspaceSummary = {
   id: string;
@@ -26,14 +31,7 @@ export type WorkspaceSummary = {
   isOwner: boolean;
 };
 
-export type WorkspaceMember = {
-  id: string;
-  loginId: string;
-  displayName: string;
-  statusEmoji: string | null;
-  statusText: string | null;
-  isOwner: boolean;
-};
+export type WorkspaceMember = UserSummary & { isOwner: boolean };
 
 export type ChannelSummary = {
   id: string;
@@ -81,7 +79,7 @@ export type ChannelMember = {
 export type Message = {
   id: string;
   channelId: string;
-  author: { id: string; loginId: string; displayName: string };
+  author: UserSummary;
   /** 本文(Markdown)。削除されたときは空 */
   body: string;
   /** 日時は、2026-12-14T01:23:45.678Z の形の文字列 */

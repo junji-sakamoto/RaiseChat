@@ -150,6 +150,18 @@ export class RealtimeGateway
     this.server.to(workspaceRoom(workspaceId)).emit(name, ...data);
   }
 
+  /** 本人と、いくつかのワークスペースへ送る。複数の部屋にいる人にも1回だけ届く */
+  toUserAndWorkspaces<Name extends keyof ServerToClientEvents>(
+    userId: string,
+    workspaceIds: string[],
+    name: Name,
+    ...data: Parameters<ServerToClientEvents[Name]>
+  ): void {
+    this.server
+      .to([userRoom(userId), ...workspaceIds.map(workspaceRoom)])
+      .emit(name, ...data);
+  }
+
   toChannel<Name extends keyof ServerToClientEvents>(
     channelId: string,
     name: Name,

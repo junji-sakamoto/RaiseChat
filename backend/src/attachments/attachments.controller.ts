@@ -20,14 +20,6 @@ import {
 } from "./attachments.service.js";
 import { MAX_FILE_SIZE } from "./file-type.js";
 
-// 表示のときに付ける見出し。エラーを返すときは外す
-const FILE_HEADERS = [
-  "Content-Type",
-  "Content-Disposition",
-  "Content-Security-Policy",
-  "Cache-Control",
-];
-
 @Controller()
 export class AttachmentsController {
   constructor(
@@ -63,22 +55,6 @@ export class AttachmentsController {
     @Res() response: Response,
   ): Promise<void> {
     const file = await this.attachments.find(user.id, attachmentId);
-    response.set({
-      "Content-Type": file.mimeType,
-      // ダウンロードさせずにその場で表示する。保存するときは元の名前を使う
-      "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
-      // 万一中身がページとして開かれても、スクリプトを動かさない
-      "Content-Security-Policy": "sandbox",
-      // 本人のブラウザにだけ、短い間覚えさせる。キックの後も長く見え続けないようにする
-      "Cache-Control": "private, max-age=60",
-    });
-    try {
-      await this.storage.send(file.storageKey, response);
-    } catch (error) {
-      if (!response.headersSent) {
-        for (const name of FILE_HEADERS) response.removeHeader(name);
-      }
-      throw error;
-    }
+    await this.storage.serve(file.storageKey, response, file);
   }
 }
