@@ -41,4 +41,8 @@ it("安全のためのヘッダーを付ける", async () => {
   expect(response.get("X-Frame-Options")).toBe("DENY");
   expect(response.get("X-Content-Type-Options")).toBe("nosniff");
   expect(response.get("X-Powered-By")).toBeUndefined();
+  // 外のサイトのスクリプトや、埋め込みを許さない
+  const csp = response.get("Content-Security-Policy") ?? "";
+  expect(csp).toContain("script-src 'self'");
+  expect(csp).toContain("frame-ancestors 'none'");
 });

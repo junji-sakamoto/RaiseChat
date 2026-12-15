@@ -37,6 +37,8 @@ export abstract class StorageService {
     response: Response,
     file: { mimeType: string; fileName: string },
   ): Promise<void> {
+    // 全体に付けている画面用のCSP。失敗したときは、ファイル用の sandbox からこれに戻す
+    const pageCsp = response.get("Content-Security-Policy");
     response.set({
       "Content-Type": file.mimeType,
       // ダウンロードさせずにその場で表示する。保存するときは元の名前を使う
@@ -51,6 +53,7 @@ export abstract class StorageService {
     } catch (error) {
       if (!response.headersSent) {
         for (const name of SERVE_HEADERS) response.removeHeader(name);
+        if (pageCsp) response.set("Content-Security-Policy", pageCsp);
       }
       throw error;
     }
