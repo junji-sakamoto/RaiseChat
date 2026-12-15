@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
-import { Navigate, useParams } from "react-router";
+import { useEffect, useState } from "react";
+import { Navigate, useParams, useSearchParams } from "react-router";
 import { channelsQuery } from "../api/channels";
 import type { ChannelSummary } from "../api/types";
 import { channelLabel } from "../channels/channel-label";
@@ -50,7 +50,19 @@ function ChannelView({
   workspaceId: string;
   channel: ChannelSummary;
 }) {
-  const [threadId, setThreadId] = useState<string>();
+  // 検索結果から来たときの移動先。?message=ID、返信なら ?thread=元のID&message=ID
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [focus] = useState(() => ({
+    message: searchParams.get("message") ?? undefined,
+    thread: searchParams.get("thread") ?? undefined,
+  }));
+  const [threadId, setThreadId] = useState(focus.thread);
+  // 読んだらURLから外す。再読み込みで、何度も同じ場所へ移動しないように
+  useEffect(() => {
+    if (searchParams.has("message") || searchParams.has("thread")) {
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
   const shared = {
     workspaceId,
     channelId: channel.id,
@@ -81,13 +93,19 @@ function ChannelView({
             </button>
           </div>
         )}
-        <Conversation {...shared} onOpenThread={setThreadId} />
+        {/* 返信へ移動するときは、会話では元のメッセージを目立たせる */}
+        <Conversation
+          {...shared}
+          onOpenThread={setThreadId}
+          focusId={focus.thread ?? focus.message}
+        />
       </div>
       {threadId && (
         <ThreadPanel
           key={threadId}
           {...shared}
           parentId={threadId}
+          focusId={threadId === focus.thread ? focus.message : undefined}
           onClose={() => setThreadId(undefined)}
         />
       )}

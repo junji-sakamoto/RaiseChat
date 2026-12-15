@@ -16,12 +16,15 @@ export function ThreadPanel({
   parentId,
   canSend,
   onClose,
+  focusId,
 }: {
   workspaceId: string;
   channelId: string;
   parentId: string;
   canSend: boolean;
   onClose: () => void;
+  /** 検索結果から移動してきた返信 */
+  focusId?: string;
 }) {
   const queryClient = useQueryClient();
   const query = useInfiniteQuery(threadQuery(workspaceId, parentId));
@@ -78,6 +81,7 @@ export function ThreadPanel({
         formLabel="返信を入力"
         submitLabel="返信する"
         canSend={canSend}
+        focusId={focusId}
       />
     </aside>
   );

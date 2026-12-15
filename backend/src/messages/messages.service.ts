@@ -146,6 +146,13 @@ async function attach(
   }
 }
 
+/**
+ * 部分一致で、記号を記号そのものとして探すための変換。
+ * Prisma の contains は % (何文字でも) と _ (任意の1文字) をそのまま使うため、前に \ を付ける
+ */
+const escapeLike = (text: string): string =>
+  text.replace(/[\\%_]/g, (char) => `\\${char}`);
+
 /** 保存するメンション。自分で自分を呼んだものは、最初から既読にする */
 const newMention = (userId: string, authorId: string) => ({
   userId,
@@ -185,6 +192,35 @@ export class MessagesService {
     if (!parent) throw messageNotFound();
     const page = await this.page({ parentId: messageId }, before);
     return { ...page, parent: toMessage(parent) };
+  }
+
+  /**
+   * 検索(要件 M-9)。本文の部分一致で、自分が参加しているチャンネルとDMだけを対象にする。
+   * 返信も含め、削除済みは除く。新しい順に50件
+   */
+  async search(
+    userId: string,
+    workspaceId: string,
+    q: string,
+  ): Promise<MessagePage> {
+    await this.permissions.requireMember(userId, workspaceId);
+    // 続きがあるかを知るため、1件多く取る
+    const rows = await this.prisma.message.findMany({
+      where: {
+        // 参加の行だけを信じず、ワークスペースの所属も見る(requireMember で確認済み)
+        channel: { workspaceId, members: { some: { userId } } },
+        deletedAt: null,
+        // 英字の大文字と小文字は区別しない
+        body: { contains: escapeLike(q), mode: "insensitive" },
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: PAGE_SIZE + 1,
+      select: columns,
+    });
+    return {
+      messages: rows.slice(0, PAGE_SIZE).map(toMessage),
+      hasMore: rows.length > PAGE_SIZE,
+    };
   }
 
   /** scope に合うメッセージを、新しい順に50件 */

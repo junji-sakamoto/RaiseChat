@@ -60,3 +60,15 @@ export const messagePageSchema = z.object({ before: idSchema.optional() });
 export type CreateMessageInput = z.infer<typeof createMessageSchema>;
 export type UpdateMessageInput = z.infer<typeof updateMessageSchema>;
 export type MessagePageInput = z.infer<typeof messagePageSchema>;
+
+/** 検索の言葉(要件 M-9)。前後の空白は削る */
+export const searchSchema = z.object({
+  q: z
+    .string()
+    .trim()
+    .min(1, "検索する言葉を入力してください")
+    .max(100, "100文字以内で入力してください")
+    .refine((q) => !q.includes("\0"), "使えない文字が含まれています"),
+});
+
+export type SearchInput = z.infer<typeof searchSchema>;

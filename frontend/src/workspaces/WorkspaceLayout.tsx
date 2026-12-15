@@ -1,6 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, Navigate, NavLink, Outlet, useNavigate, useParams } from "react-router";
+import {
+  Link,
+  Navigate,
+  NavLink,
+  Outlet,
+  useMatch,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router";
+import { searchSchema } from "../messages/message-schema";
 import type { ChannelSummary, WorkspaceSummary } from "../api/types";
 import { channelsQuery } from "../api/channels";
 import { workspacesQuery } from "../api/workspaces";
@@ -36,6 +46,7 @@ export function WorkspaceLayout() {
         <Link to="/workspaces" className="text-lg font-bold">
           RaiseChat
         </Link>
+        <SearchForm workspaceId={workspace.id} />
         <div className="flex min-w-0 items-center gap-4">
           <ProfileButton />
           <LogoutButton />
@@ -216,6 +227,84 @@ function ChannelLinks({
         );
       })}
     </ul>
+  );
+}
+
+/** 上の帯の検索欄。送ると検索結果の画面へ移動する。結果の画面では、探した言葉を入れておく */
+function SearchForm({ workspaceId }: { workspaceId: string }) {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const isSearchPage = useMatch("/w/:workspaceId/search") !== null;
+  const current = isSearchPage ? (searchParams.get("q") ?? "") : "";
+  // 移動して言葉が変わったら、欄の中身も入れ替える
+  const [shown, setShown] = useState(current);
+  const [value, setValue] = useState(current);
+  const [error, setError] = useState<string>();
+  if (shown !== current) {
+    setShown(current);
+    setValue(current);
+    setError(undefined);
+  }
+
+  return (
+    <search className="relative min-w-0 max-w-md flex-1">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          const parsed = searchSchema.safeParse({ q: value });
+          if (!parsed.success) {
+            setError(parsed.error.issues[0]?.message);
+            return;
+          }
+          setError(undefined);
+          void navigate(
+            `/w/${workspaceId}/search?${new URLSearchParams({ q: parsed.data.q })}`,
+          );
+        }}
+        className="flex gap-2"
+      >
+        <div className="relative min-w-0 flex-1">
+          {/* 虫めがねの印。見た目だけで、読み上げには不要 */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-sm"
+          >
+            🔍
+          </span>
+          <input
+            type="search"
+            aria-label="メッセージを検索"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? "search-error" : undefined}
+            title="参加しているチャンネルとDMのメッセージを、言葉で探します。Enterか「検索」ボタンで探します"
+            placeholder="メッセージを検索(チャンネルとDM)"
+            maxLength={100}
+            value={value}
+            onChange={(event) => {
+              setValue(event.target.value);
+              setError(undefined);
+            }}
+            className="w-full rounded border border-slate-400 py-1.5 pr-3 pl-9"
+          />
+        </div>
+        <button
+          type="submit"
+          title="入力した言葉でメッセージを探します"
+          className="shrink-0 rounded bg-slate-800 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700"
+        >
+          検索
+        </button>
+        {error && (
+          <p
+            id="search-error"
+            role="alert"
+            className="absolute top-full left-0 z-10 mt-1 rounded bg-white px-2 py-1 text-sm text-red-700 shadow"
+          >
+            {error}
+          </p>
+        )}
+      </form>
+    </search>
   );
 }
 
