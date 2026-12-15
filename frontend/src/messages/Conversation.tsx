@@ -9,12 +9,15 @@ export function Conversation({
   channelId,
   canSend,
   onOpenThread,
+  focusId,
 }: {
   workspaceId: string;
   channelId: string;
   /** DMの相手がキックされると false。過去の会話だけを読める */
   canSend: boolean;
   onOpenThread: (messageId: string) => void;
+  /** 検索結果から移動してきたメッセージ */
+  focusId?: string;
 }) {
   const query = useInfiniteQuery(messagesQuery(workspaceId, channelId));
   useMarkRead(workspaceId, channelId, query.data?.pages[0].messages[0]?.id);
@@ -33,6 +36,7 @@ export function Conversation({
       submitLabel="送信"
       canSend={canSend}
       onOpenThread={onOpenThread}
+      focusId={focusId}
     />
   );
 }

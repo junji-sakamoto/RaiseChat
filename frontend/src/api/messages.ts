@@ -2,6 +2,7 @@ import {
   type InfiniteData,
   infiniteQueryOptions,
   type QueryClient,
+  queryOptions,
   type QueryKey,
 } from "@tanstack/react-query";
 import { request } from "./client";
@@ -49,7 +50,20 @@ export const threadQuery = (workspaceId: string, parentId: string) =>
     ...paging,
   });
 
-const reactionUrl = (messageId: string, emoji: string) =>
+/**
+ * 検索(要件 M-9)。新しい順に50件。結果は開いた時点のもので、配信では変えない。
+ * ワークスペースの下に置くため、キックなどでワークスペースを取り直すと、一緒に取り直される
+ */
+export const searchQuery = (workspaceId: string, q: string) =>
+  queryOptions({
+    queryKey: [...workspaceKey(workspaceId), "search", q],
+    queryFn: () =>
+      request<MessagePage>(
+        `/api/workspaces/${workspaceId}/search?${new URLSearchParams({ q })}`,
+      ),
+  });
+
+const reactionUrl =(messageId: string, emoji: string) =>
   `/api/messages/${messageId}/reactions/${encodeURIComponent(emoji)}`;
 
 export const messagesApi = {

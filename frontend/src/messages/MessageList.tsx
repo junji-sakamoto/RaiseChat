@@ -1,6 +1,13 @@
 import type { InfiniteData } from "@tanstack/react-query";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, type ReactNode, useCallback, useMemo, useRef } from "react";
+import {
+  Fragment,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+} from "react";
 import { channelMembersQuery } from "../api/channels";
 import { errorMessage } from "../api/client";
 import { applyMessage, messagesApi } from "../api/messages";
@@ -45,6 +52,8 @@ type Props = {
   canSend: boolean;
   /** 渡すと、返信のボタンと件数を表示する */
   onOpenThread?: (messageId: string) => void;
+  /** 検索結果から移動してきたメッセージ。見つかるまで過去の分を読み、そこを表示して目立たせる */
+  focusId?: string;
 };
 
 /** メッセージの一覧と入力欄。会話とスレッドで共通 */
@@ -60,6 +69,7 @@ export function MessageList({
   submitLabel,
   canSend,
   onOpenThread,
+  focusId,
 }: Props) {
   const queryClient = useQueryClient();
   const { data: members } = useQuery(
@@ -80,6 +90,29 @@ export function MessageList({
   const loadOlder = () => {
     if (hasNextPage && !isFetching) void query.fetchNextPage();
   };
+
+  // 検索結果から来たメッセージ。読み込んだ中になければ、過去の分を続けて読む
+  const isFocusLoaded =
+    !!focusId && !!messages?.some(({ id }) => id === focusId);
+  const isSearching = !!focusId && !!messages && !isFocusLoaded && hasNextPage;
+  const isFocusMissing =
+    !!focusId && !!messages && !isFocusLoaded && !hasNextPage;
+  const { fetchNextPage } = query;
+  useEffect(() => {
+    // 読み込みに失敗したら止める。「過去のメッセージを読み込む」で続けられる
+    if (isSearching && !isFetching && !isFetchNextPageError) {
+      void fetchNextPage();
+    }
+  }, [isSearching, isFetching, isFetchNextPageError, fetchNextPage]);
+  // 見つかったら、一度だけその位置へ動かす。その後は自由に読めるようにする
+  const scrolledTo = useRef<string>(undefined);
+  useEffect(() => {
+    if (!isFocusLoaded || scrolledTo.current === focusId) return;
+    scrolledTo.current = focusId;
+    scroller.current
+      ?.querySelector(`[data-message-id="${focusId}"]`)
+      ?.scrollIntoView({ block: "center" });
+  }, [isFocusLoaded, focusId]);
   function handleScroll() {
     const element = scroller.current;
     if (!element || isFetchNextPageError) return;
@@ -127,6 +160,19 @@ export function MessageList({
                 </button>
               </div>
             )}
+            {isSearching && (
+              <output className="block p-2 text-center text-sm text-slate-600">
+                検索したメッセージを探しています
+              </output>
+            )}
+            {isFocusMissing && (
+              <p
+                role="alert"
+                className="mx-4 my-2 rounded bg-amber-100 p-2 text-sm text-amber-900"
+              >
+                検索したメッセージが見つかりませんでした。削除されたか、移動できない場所にある可能性があります。
+              </p>
+            )}
             <ol aria-label={label}>
               {messages.map((message, index) => {
                 const date = day.format(new Date(message.createdAt));
@@ -145,6 +191,7 @@ export function MessageList({
                       members={members}
                       onChange={handleChange}
                       onOpenThread={onOpenThread}
+                      highlighted={message.id === focusId}
                     />
                   </Fragment>
                 );

@@ -29,6 +29,7 @@ export const MessageItem = memo(function MessageItem({
   members,
   onChange,
   onOpenThread,
+  highlighted = false,
 }: {
   message: Message;
   /** メンションの候補にする、チャンネルの参加者 */
@@ -37,6 +38,8 @@ export const MessageItem = memo(function MessageItem({
   onChange: (message: Message) => void;
   /** 渡すと、返信のボタンと件数を表示する */
   onOpenThread?: (messageId: string) => void;
+  /** 検索結果から移動してきたメッセージ。色を付けて目立たせる */
+  highlighted?: boolean;
 }) {
   const { author, body, createdAt, editedAt, isDeleted, replyCount } = message;
   const isMine = author.id === useUser().id;
@@ -46,7 +49,11 @@ export const MessageItem = memo(function MessageItem({
     "rounded border border-slate-300 bg-white px-2 py-0.5 text-sm hover:bg-slate-100";
 
   return (
-    <li className="group relative flex gap-3 px-4 py-2 hover:bg-slate-50">
+    <li
+      data-message-id={message.id}
+      aria-current={highlighted ? "true" : undefined}
+      className={`group relative flex gap-3 px-4 py-2 ${highlighted ? "bg-amber-100" : "hover:bg-slate-50"}`}
+    >
       <Avatar user={author} />
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-baseline gap-x-2">

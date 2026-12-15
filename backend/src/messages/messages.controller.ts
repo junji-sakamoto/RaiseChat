@@ -24,6 +24,8 @@ import {
   emojiSchema,
   type MessagePageInput,
   messagePageSchema,
+  type SearchInput,
+  searchSchema,
   type UpdateMessageInput,
   updateMessageSchema,
 } from "./message-schema.js";
@@ -59,6 +61,16 @@ export class MessagesController {
     @Query(new ZodPipe(messagePageSchema)) { before }: MessagePageInput,
   ): Promise<ThreadPage> {
     return this.messages.replies(user.id, messageId, before);
+  }
+
+  /** 検索。自分が参加しているチャンネルとDMのメッセージだけ */
+  @Get("workspaces/:workspaceId/search")
+  search(
+    @CurrentUser() user: Me,
+    @Param("workspaceId", new ZodPipe(idSchema)) workspaceId: string,
+    @Query(new ZodPipe(searchSchema)) { q }: SearchInput,
+  ): Promise<MessagePage> {
+    return this.messages.search(user.id, workspaceId, q);
   }
 
   @Patch("messages/:messageId")

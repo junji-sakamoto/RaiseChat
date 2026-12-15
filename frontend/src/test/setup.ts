@@ -16,3 +16,6 @@ afterEach(() => {
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
   this.open = true;
 };
+
+// jsdomには、画面を動かす機能がない。呼ばれたことを確かめられるようにしておく
+Element.prototype.scrollIntoView = vi.fn();
