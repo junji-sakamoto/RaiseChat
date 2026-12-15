@@ -32,6 +32,7 @@ export function Modal({
         <button
           type="button"
           onClick={onClose}
+          title="閉じます。Escキーでも閉じられます"
           className="rounded px-2 py-1 text-slate-600 hover:bg-slate-100"
         >
           閉じる

@@ -13,7 +13,7 @@ import { useAction } from "../forms/use-action";
 import { MentionList } from "./MentionList";
 import { mentionCandidates, optionId, typingMention } from "./mentions";
 import { messageBodySchema, messageTextSchema } from "./message-schema";
-import { ACCEPT } from "./attachment-rules";
+import { ACCEPT, ATTACHMENT_TITLE } from "./attachment-rules";
 import { useAttachments } from "./use-attachments";
 
 /**
@@ -153,6 +153,7 @@ export function MessageForm({
                 onClick={() => attachments.remove(key)}
                 disabled={pending}
                 aria-label={`${name} を外す`}
+                title="送る前に、この添付を外します"
                 className="shrink-0 rounded px-1 hover:bg-slate-200"
               >
                 ×
@@ -164,7 +165,9 @@ export function MessageForm({
       <div className="flex items-end gap-2">
         {channelId && (
           // 見た目はボタンだが、押すとファイルを選ぶ画面が開く
-          <label className="shrink-0 cursor-pointer rounded border border-slate-300 bg-white px-3 py-2 hover:bg-slate-100 has-focus-visible:outline-2 has-disabled:cursor-not-allowed has-disabled:opacity-60">
+          <label
+            title={ATTACHMENT_TITLE}
+            className="shrink-0 cursor-pointer rounded border border-slate-300 bg-white px-3 py-2 hover:bg-slate-100 has-focus-visible:outline-2 has-disabled:cursor-not-allowed has-disabled:opacity-60">
             添付
             <input
               type="file"
@@ -223,6 +226,7 @@ export function MessageForm({
         <button
           type="submit"
           disabled={pending || blank || waiting}
+          title="Enterキーでも送れます。改行は Shift + Enter"
           className="shrink-0 rounded bg-slate-900 px-4 py-2 font-medium text-white hover:bg-slate-700 disabled:opacity-60"
         >
           {error ? "再送" : submitLabel}

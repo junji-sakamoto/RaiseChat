@@ -118,6 +118,7 @@ function MemberRow({
               type="button"
               onClick={() => setConfirming(true)}
               aria-label={`${member.displayName}をキック`}
+              title="このワークスペースから外します。確認画面が出ます"
               className="shrink-0 rounded border border-red-300 px-3 py-1 text-sm text-red-700 hover:bg-red-50"
             >
               キック

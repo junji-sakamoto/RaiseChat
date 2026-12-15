@@ -19,6 +19,9 @@ export const MAX_ATTACHMENTS = 5;
 /** ファイルを選ぶ画面で、対象の種類だけを表示する */
 export const ACCEPT = Object.keys(FILE_LIMITS).join(",");
 
+/** 添付のボタンにマウスを重ねると出る説明 */
+export const ATTACHMENT_TITLE = `画像(${FILE_LIMITS["image/jpeg"] / MB}MBまで)や動画(${FILE_LIMITS["video/mp4"] / MB}MBまで)を添付します。1回に${MAX_ATTACHMENTS}つまで`;
+
 /** 選んだファイルの問題。なければ undefined */
 export function fileProblem(file: File): string | undefined {
   const limit = FILE_LIMITS[file.type];

@@ -3,6 +3,12 @@ import type { Message } from "../api/types";
 import { useUser } from "../auth/auth-context";
 import { useAction } from "../forms/use-action";
 
+/** マウスを重ねると出る説明。付けた人と、押したときにどうなるか */
+function reactionTitle(names: string[], isMine: boolean) {
+  const action = isMine ? "押すと、自分の分を外します" : "押すと、同じ絵文字を付けます";
+  return `${names.join("、")} がリアクション。${action}`;
+}
+
 /** メッセージに付いたリアクション。押すと、自分の分を付けたり外したりする */
 export function Reactions({
   message,
@@ -31,7 +37,10 @@ export function Reactions({
                   onClick={() => void run(emoji, isMine)}
                   disabled={pending}
                   aria-pressed={isMine}
-                  title={users.map(({ displayName }) => displayName).join("、")}
+                  title={reactionTitle(
+                    users.map(({ displayName }) => displayName),
+                    isMine,
+                  )}
                   className="rounded-full border border-slate-300 bg-white px-2 py-0.5 text-sm hover:bg-slate-100 aria-pressed:border-blue-600 aria-pressed:bg-blue-50"
                 >
                   {emoji} {users.length}

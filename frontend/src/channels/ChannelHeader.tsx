@@ -46,7 +46,10 @@ export function ChannelHeader({
       </h1>
       <div className="flex shrink-0 items-center gap-2">
         {members.data && !isDm && (
-          <span className="text-sm text-slate-600">
+          <span
+            title="このチャンネルに参加している人数"
+            className="text-sm text-slate-600"
+          >
             参加者 {members.data.length}人
           </span>
         )}
@@ -54,6 +57,7 @@ export function ChannelHeader({
           <button
             type="button"
             onClick={() => setModal("invite")}
+            title="このプライベートチャンネルに、メンバーを招待します"
             className={button}
           >
             招待
@@ -63,6 +67,7 @@ export function ChannelHeader({
           <button
             type="button"
             onClick={() => setModal("delete")}
+            title="このチャンネルを、中のメッセージごと削除します。確認画面が出ます"
             className={`${button} text-red-700`}
           >
             削除

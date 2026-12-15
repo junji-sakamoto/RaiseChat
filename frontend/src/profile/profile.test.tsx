@@ -187,7 +187,7 @@ describe("ほかの人のプロフィールの変更", () => {
     expect(screen.getByText("佐藤 花子")).toBeVisible();
     expect(screen.queryByText("佐藤")).not.toBeInTheDocument();
     // リアクションを押した人の名前も変わる
-    expect(screen.getByTitle("佐藤 花子")).toBeInTheDocument();
+    expect(screen.getByTitle(/^佐藤 花子 がリアクション/)).toBeInTheDocument();
   });
 
   it("自分の変更が別の画面から届くと、右上も変わる", async () => {

@@ -47,6 +47,7 @@ export function ThreadPanel({
           type="button"
           onClick={onClose}
           aria-label="スレッドを閉じる"
+          title="スレッドを閉じて、会話だけの表示に戻します"
           className="rounded px-2 py-1 text-sm text-slate-600 hover:bg-slate-100"
         >
           閉じる

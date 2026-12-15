@@ -74,6 +74,7 @@ function ChannelView({
               type="button"
               onClick={() => setThreadId(mentions[0].parentId)}
               aria-label="メンションのあるスレッドを開く"
+              title="あなた宛てのメンションがあるスレッドを開きます"
               className="shrink-0 font-medium underline"
             >
               開く

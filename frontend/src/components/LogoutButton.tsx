@@ -24,6 +24,7 @@ export function LogoutButton() {
         type="button"
         onClick={handleClick}
         disabled={pending}
+        title="ログアウトして、ログイン画面に戻ります"
         className="rounded border border-slate-300 px-4 py-2 hover:bg-slate-100 disabled:opacity-60"
       >
         ログアウト

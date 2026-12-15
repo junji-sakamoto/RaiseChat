@@ -100,6 +100,7 @@ function AvatarPicker() {
       <div className="space-y-2">
         <div className="flex flex-wrap gap-2">
           <label
+            title="画像を選ぶと、すぐに保存されます"
             className={`${button} cursor-pointer has-disabled:cursor-default has-disabled:opacity-60`}
           >
             画像を選ぶ
@@ -116,6 +117,7 @@ function AvatarPicker() {
               type="button"
               onClick={() => save(profileApi.removeAvatar)}
               disabled={pending}
+              title="アバターを消して、名前の最初の1文字に戻します"
               className={`${button} disabled:opacity-60`}
             >
               外す

@@ -379,10 +379,18 @@ it("リアクションを選んで付け、押すと外れる。相手の分も�
 
   const both = [{ emoji: "👍", users: [me, sato] }];
   await receive("updated", message(1, { reactions: both, revision: 5 }));
-  expect(button("👍 2")).toHaveAttribute("title", "田中、佐藤");
+  // マウスを重ねると、付けた人と、押したらどうなるかが出る
+  expect(button("👍 2")).toHaveAttribute(
+    "title",
+    "田中、佐藤 がリアクション。押すと、自分の分を外します",
+  );
   const theirs = [{ emoji: "👍", users: [sato] }];
   await receive("updated", message(1, { reactions: theirs, revision: 6 }));
   expect(button("👍 1")).toHaveAttribute("aria-pressed", "false");
+  expect(button("👍 1")).toHaveAttribute(
+    "title",
+    "佐藤 がリアクション。押すと、同じ絵文字を付けます",
+  );
   // 遅れて届いた古い番号のものでは、戻らない
   await receive("updated", message(1, { reactions: both, revision: 5 }));
   expect(button("👍 1")).toBeVisible();
