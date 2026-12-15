@@ -35,7 +35,8 @@ export function ChannelHeader({
     "rounded border border-slate-300 px-3 py-1 text-sm hover:bg-slate-100";
 
   return (
-    <div className="flex items-center min-h-14 justify-between gap-4 border-b border-slate-200 px-4 py-2">
+    // 狭い幅でボタンが入りきらないときは、次の行へ折り返す
+    <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-slate-200 px-4 py-2">
       <h1 className="min-w-0 font-bold break-words">
         {channelLabel(channel)}
         {channel.partner && (

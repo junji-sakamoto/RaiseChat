@@ -38,11 +38,23 @@ export function ThreadPanel({
     parentId,
   );
   const parent = query.data?.pages[0].parent;
+  const header = parent && (
+    <ul aria-label="元のメッセージ" className="mb-2 border-b border-slate-200 pb-2">
+      <MessageItem
+        message={parent}
+        members={members}
+        onChange={(message) =>
+          applyMessage(queryClient, workspaceId, message, false)
+        }
+      />
+    </ul>
+  );
 
   return (
     <aside
       aria-label="スレッド"
-      className="flex w-96 shrink-0 flex-col border-l border-slate-200"
+      // スマホの幅では、会話の上に画面いっぱいに重ねる
+      className="fixed inset-0 z-20 flex flex-col bg-white md:static md:z-auto md:w-96 md:shrink-0 md:border-l md:border-slate-200"
     >
       <div className="flex items-center min-h-14 justify-between border-b border-slate-200 px-4 py-2">
         <h2 className="font-bold">スレッド</h2>
@@ -62,21 +74,14 @@ export function ThreadPanel({
         parentId={parentId}
         query={query}
         label="返信"
-        header={
-          parent && (
-            <ul
-              aria-label="元のメッセージ"
-              className="mb-2 border-b border-slate-200 pb-2"
-            >
-              <MessageItem
-                message={parent}
-                members={members}
-                onChange={(message) =>
-                  applyMessage(queryClient, workspaceId, message, false)
-                }
-              />
-            </ul>
-          )
+        header={header}
+        empty={
+          <div className="mb-auto py-2">
+            {header}
+            <p className="p-4 text-center text-sm text-slate-600">
+              まだ返信はありません。
+            </p>
+          </div>
         }
         formLabel="返信を入力"
         submitLabel="返信する"

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { authApi } from "../api/auth";
+import { announceSessionChange } from "../auth/session-sync";
 
 export function LogoutButton() {
   const [pending, setPending] = useState(false);
@@ -10,6 +11,8 @@ export function LogoutButton() {
     setFailed(false);
     try {
       await authApi.logout();
+      // 開いている他のタブも、ログイン画面へ移らせる
+      announceSessionChange();
       // ページごと読み込み直し、前の利用者の表示やデータを残さない
       window.location.assign("/login");
     } catch {
@@ -25,7 +28,7 @@ export function LogoutButton() {
         onClick={handleClick}
         disabled={pending}
         title="ログアウトして、ログイン画面に戻ります"
-        className="rounded border border-slate-300 px-4 py-2 hover:bg-slate-100 disabled:opacity-60"
+        className="rounded border border-slate-300 px-2 py-1 text-sm whitespace-nowrap hover:bg-slate-100 disabled:opacity-60 sm:px-4 sm:py-2 sm:text-base"
       >
         ログアウト
       </button>

@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Link,
   Navigate,
   NavLink,
   Outlet,
+  useLocation,
   useMatch,
   useNavigate,
   useParams,
@@ -32,6 +33,26 @@ export function WorkspaceLayout() {
   const { workspaceId } = useParams();
   const workspaces = useQuery(workspacesQuery);
   const workspace = workspaces.data?.find(({ id }) => id === workspaceId);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+  // 別の画面へ移ったら(チャンネルを選んだときなど)、メニューを閉じる
+  const { pathname } = useLocation();
+  const [shownPath, setShownPath] = useState(pathname);
+  if (shownPath !== pathname) {
+    setShownPath(pathname);
+    setMenuOpen(false);
+  }
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleKey = (event: KeyboardEvent) => {
+      // メニューから開いた小さな画面があるときは、その画面だけを閉じる
+      if (event.key === "Escape" && !document.querySelector("dialog[open]")) {
+        closeMenu();
+      }
+    };
+    document.addEventListener("keydown", handleKey);
+    return () => document.removeEventListener("keydown", handleKey);
+  }, [menuOpen, closeMenu]);
 
   if (!workspaces.data) return <QueryPending query={workspaces} />;
   if (!workspace) {
@@ -42,19 +63,46 @@ export function WorkspaceLayout() {
   }
   return (
     <div className="flex h-dvh flex-col">
-      <header className="flex items-center justify-between gap-4 border-b border-slate-200 px-4 py-2">
-        <Link to="/workspaces" className="text-lg font-bold">
-          RaiseChat
-        </Link>
+      <header className="flex items-center justify-between gap-2 border-b border-slate-200 px-2 py-2 sm:gap-4 sm:px-4">
+        <div className="flex shrink-0 items-center gap-2">
+          {/* スマホの幅では、左の一覧をこのボタンで開く */}
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-label="メニューを開く"
+            aria-expanded={menuOpen}
+            aria-controls="workspace-menu"
+            title="チャンネルとDMの一覧を開きます"
+            className="rounded border border-slate-300 px-2 py-1 md:hidden"
+          >
+            <span aria-hidden="true">☰</span>
+          </button>
+          <Link to="/workspaces" className="hidden text-lg font-bold sm:block">
+            RaiseChat
+          </Link>
+        </div>
         <SearchForm workspaceId={workspace.id} />
-        <div className="flex min-w-0 items-center gap-4">
+        <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-4">
           <ProfileButton />
           <LogoutButton />
         </div>
       </header>
       {/* 切り替えたら、開いていた小さな画面などを引き継がない */}
       <div key={workspace.id} className="flex min-h-0 flex-1">
-        <Sidebar workspace={workspace} workspaces={workspaces.data} />
+        {menuOpen && (
+          // 一覧の外側を押すと閉じる。キーボードでは Esc か「閉じる」ボタンで閉じる
+          <div
+            aria-hidden="true"
+            onClick={closeMenu}
+            className="fixed inset-0 z-30 bg-slate-900/50 md:hidden"
+          />
+        )}
+        <Sidebar
+          workspace={workspace}
+          workspaces={workspaces.data}
+          menuOpen={menuOpen}
+          onCloseMenu={closeMenu}
+        />
         <main className="flex min-w-0 flex-1 flex-col">
           <Outlet />
         </main>
@@ -66,9 +114,14 @@ export function WorkspaceLayout() {
 function Sidebar({
   workspace,
   workspaces,
+  menuOpen,
+  onCloseMenu,
 }: {
   workspace: WorkspaceSummary;
   workspaces: WorkspaceSummary[];
+  /** スマホの幅で、画面に重ねて開いているか。広い幅では、いつも横に表示する */
+  menuOpen: boolean;
+  onCloseMenu: () => void;
 }) {
   const navigate = useNavigate();
   const channels = useQuery(channelsQuery(workspace.id));
@@ -77,10 +130,22 @@ function Sidebar({
 
   return (
     <nav
+      id="workspace-menu"
       aria-label="ワークスペース"
-      className="flex w-64 shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-slate-100"
+      className={`${menuOpen ? "fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] shadow-xl" : "hidden"} shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-slate-100 md:static md:z-auto md:flex md:w-64 md:max-w-none md:shadow-none`}
     >
       <div className="space-y-2 border-b border-slate-200 p-3 text-sm">
+        <div className="flex justify-end md:hidden">
+          <button
+            type="button"
+            onClick={onCloseMenu}
+            aria-label="メニューを閉じる"
+            title="一覧を閉じます。Escキーでも閉じられます"
+            className="rounded px-2 py-1 text-slate-600 hover:bg-slate-200"
+          >
+            閉じる
+          </button>
+        </div>
         <select
           aria-label="ワークスペースの切り替え"
           title="参加しているワークスペースを切り替えます"
@@ -143,6 +208,7 @@ function Sidebar({
       {channels.data ? (
         <ChannelLinks
           workspaceId={workspace.id}
+          onSelect={onCloseMenu}
           channels={channels.data.filter(({ type }) => type !== "DM")}
         />
       ) : (
@@ -161,10 +227,17 @@ function Sidebar({
           始める
         </button>
       </div>
-      <ChannelLinks
-        workspaceId={workspace.id}
-        channels={channels.data?.filter(({ type }) => type === "DM") ?? []}
-      />
+      {channels.data && !channels.data.some(({ type }) => type === "DM") ? (
+        <p className="px-4 py-2 text-sm text-slate-500">
+          まだDMはありません。「始める」から相手を選べます。
+        </p>
+      ) : (
+        <ChannelLinks
+          workspaceId={workspace.id}
+          onSelect={onCloseMenu}
+          channels={channels.data?.filter(({ type }) => type === "DM") ?? []}
+        />
+      )}
       {modal === "members" && (
         <MembersModal workspaceId={workspace.id} onClose={close} />
       )}
@@ -184,9 +257,12 @@ function Sidebar({
 function ChannelLinks({
   workspaceId,
   channels,
+  onSelect,
 }: {
   workspaceId: string;
   channels: ChannelSummary[];
+  /** 選んだとき。スマホの幅では、開いているチャンネルを選んでもメニューを閉じる */
+  onSelect: () => void;
 }) {
   const { channelId } = useParams();
   const visible = usePageVisible();
@@ -202,6 +278,7 @@ function ChannelLinks({
           <li key={channel.id}>
             <NavLink
               to={`/w/${workspaceId}/c/${channel.id}`}
+              onClick={onSelect}
               className={({ isActive }) =>
                 `flex items-center justify-between gap-2 rounded px-2 py-1 ${isActive ? "bg-slate-800 text-white" : "hover:bg-slate-200"} ${hasUnread ? "font-bold" : ""}`
               }
@@ -277,7 +354,7 @@ function SearchForm({ workspaceId }: { workspaceId: string }) {
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "search-error" : undefined}
             title="参加しているチャンネルとDMのメッセージを、言葉で探します。Enterか「検索」ボタンで探します"
-            placeholder="メッセージを検索(チャンネルとDM)"
+            placeholder="メッセージを検索"
             maxLength={100}
             value={value}
             onChange={(event) => {
@@ -290,7 +367,7 @@ function SearchForm({ workspaceId }: { workspaceId: string }) {
         <button
           type="submit"
           title="入力した言葉でメッセージを探します"
-          className="shrink-0 rounded bg-slate-800 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700"
+          className="shrink-0 rounded bg-slate-800 px-2 py-1.5 text-sm sm:px-3 font-medium text-white hover:bg-slate-700"
         >
           検索
         </button>
@@ -319,10 +396,11 @@ function ProfileButton() {
         onClick={() => setOpen(true)}
         aria-label={`${user.displayName}(プロフィールを変える)`}
         title="押すと、アバター、表示名、ステータスを変えられます"
-        className="flex min-w-0 items-center gap-2 rounded px-2 py-1 text-sm hover:bg-slate-100"
+        className="flex min-w-0 items-center gap-2 rounded px-1 py-1 text-sm hover:bg-slate-100 sm:px-2"
       >
         <Avatar user={user} size="sm" />
-        <span className="truncate">{user.displayName}</span>
+        {/* スマホの幅では、アバターだけにする */}
+        <span className="hidden truncate sm:inline">{user.displayName}</span>
         <StatusEmoji user={user} />
       </button>
       {open && <ProfileModal onClose={() => setOpen(false)} />}

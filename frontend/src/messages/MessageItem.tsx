@@ -52,7 +52,7 @@ export const MessageItem = memo(function MessageItem({
     <li
       data-message-id={message.id}
       aria-current={highlighted ? "true" : undefined}
-      className={`group relative flex gap-3 px-4 py-2 ${highlighted ? "bg-amber-100" : "hover:bg-slate-50"}`}
+      className={`group relative flex gap-3 px-4 py-2 pointer-coarse:flex-wrap pointer-coarse:gap-y-1 ${highlighted ? "bg-amber-100" : "hover:bg-slate-50"}`}
     >
       <Avatar user={author} />
       <div className="min-w-0 flex-1">
@@ -115,8 +115,8 @@ export const MessageItem = memo(function MessageItem({
         )}
       </div>
       {!isDeleted && mode !== "edit" && (
-        // マウスを重ねられない端末では、いつも表示する
-        <div className="absolute top-1 right-4 flex gap-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
+        // マウスを重ねられない端末(スマホなど)では、名前に重ならないよう本文の下にいつも表示する
+        <div className="absolute top-1 right-4 flex gap-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:static pointer-coarse:basis-full pointer-coarse:flex-wrap pointer-coarse:pl-12 pointer-coarse:opacity-100">
           <button
             type="button"
             onClick={() => setMode("react")}

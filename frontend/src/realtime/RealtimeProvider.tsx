@@ -135,7 +135,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   return (
     <>
       {offline && (
-        <output className="fixed inset-x-0 top-0 z-10 bg-amber-100 py-1 text-center text-sm text-amber-900">
+        <output className="fixed inset-x-0 top-0 z-50 bg-amber-100 py-1 text-center text-sm text-amber-900">
           再接続しています
         </output>
       )}

@@ -195,3 +195,46 @@ test("登録からログイン、会話、DM、キックまで", async ({ browse
     expect((await member.request.get(imageUrl)).status()).toBe(404);
   });
 });
+
+test("別のタブで違う人がログインすると、元のタブも新しい人の表示になる", async ({
+  browser,
+}) => {
+  const firstId = newId("tab_a");
+  const secondId = newId("tab_b");
+  const first = await register(browser, firstId);
+  await expect(first.getByText(`(@${firstId})`)).toBeVisible();
+
+  // 同じブラウザの別のタブ。ログインのCookieを共有する
+  const second = await first.context().newPage();
+  await second.goto("/workspaces");
+  await button(second, "ログアウト").click();
+  await expect(second).toHaveURL("/login");
+  await expect(first).toHaveURL("/login");
+
+  await second.goto("/register");
+  await fillAccount(second, secondId);
+  await button(second, "登録する").click();
+  await expect(second).toHaveURL("/workspaces");
+  await expect(first.getByText(`(@${secondId})`)).toBeVisible();
+});
+
+test("スマホの幅では、メニューからチャンネルを開いて送れる", async ({
+  browser,
+}) => {
+  const page = await register(browser, newId("phone"));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await button(page, "新しく作る").click();
+  await page.getByLabel("名前").fill("スマホ");
+  await button(page, "作る").click();
+  await expect(page.getByRole("heading", { name: "# general" })).toBeVisible();
+
+  // 狭い幅では、左の一覧は閉じている
+  const general = page.getByRole("link", { name: "# general" });
+  await expect(general).toBeHidden();
+  await button(page, "メニューを開く").click();
+  await general.click();
+  // 選ぶと一覧は閉じ、会話が見える
+  await expect(general).toBeHidden();
+  await send(page, "スマホから送信");
+  await expect(message(page, "スマホから送信")).toBeVisible();
+});

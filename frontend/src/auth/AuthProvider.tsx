@@ -3,6 +3,7 @@ import { authApi } from "../api/auth";
 import { ApiError } from "../api/client";
 import type { Me } from "../api/types";
 import { AuthContext, type AuthState, SetUserContext } from "./auth-context";
+import { watchSession } from "./session-sync";
 
 /**
  * 画面を開いたときに、ログイン中かをサーバーに確かめ、全画面に伝える。
@@ -29,6 +30,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ignore = true;
     };
   }, []);
+
+  // 別のタブで違う人がログイン、ログアウトしたら、前の人の表示を残さないよう読み込み直す
+  const userId = state.status === "ready" ? (state.user?.id ?? null) : undefined;
+  useEffect(() => {
+    if (userId === undefined) return;
+    return watchSession(userId, () => window.location.reload());
+  }, [userId]);
 
   // ログイン中のときだけ書き換える。別の人の情報が届いても使わない
   const setUser = useCallback(

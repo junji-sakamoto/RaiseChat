@@ -23,7 +23,8 @@ export function Modal({
       ref={ref}
       onClose={onClose}
       aria-labelledby={titleId}
-      className="m-auto w-full max-w-md rounded-lg p-6 backdrop:bg-slate-900/50"
+      // スマホの幅でも左右に余白を残し、縦に長いときは中でスクロールする
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-lg p-4 backdrop:bg-slate-900/50 sm:p-6"
     >
       <div className="flex items-center justify-between gap-4">
         <h2 id={titleId} className="text-lg font-bold">

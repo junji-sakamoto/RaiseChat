@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { me, open } from "./test/open";
 
 const unauthorized = () =>
@@ -56,4 +56,19 @@ it("バックエンドに断られた理由を表示する", async () => {
   await userEvent.type(screen.getByLabelText("パスワード"), "wrong");
   await userEvent.click(screen.getByRole("button", { name: "ログイン" }));
   expect(await screen.findByText(message)).toBeInTheDocument();
+});
+
+it("画面の表示中に予期しないエラーが起きたら、真っ白にせず案内を出す", async () => {
+  // 内部の詳細は画面に出さない。テストの記録が見づらくならないよう、エラーの出力を止める
+  const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+  open("/workspaces", (url) => {
+    if (url === "/api/me") return Response.json(me);
+    // 一覧の形が壊れていて、表示中にエラーになる
+    return Response.json({ broken: true });
+  });
+  expect(
+    await screen.findByRole("heading", { name: "問題が発生しました" }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "再読み込み" })).toBeInTheDocument();
+  consoleError.mockRestore();
 });
