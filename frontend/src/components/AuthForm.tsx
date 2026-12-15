@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { authApi } from "../api/auth";
 import { loginSchema, registerSchema } from "../auth/auth-schema";
+import { announceSessionChange } from "../auth/session-sync";
 import { Field } from "../forms/Field";
 import { useFormSubmit } from "../forms/use-form-submit";
 
@@ -25,6 +26,8 @@ export function AuthForm({ mode }: { mode: keyof typeof TEXT }) {
     mode === "register" ? registerSchema : loginSchema,
     async (values) => {
       await authApi[mode](values);
+      // 開いている他のタブも、新しい人の表示に読み込み直させる
+      announceSessionChange();
       // ページごと読み込み直し、ログイン前の表示を残さない
       window.location.assign("/workspaces");
       // 移動が終わるまで「送信中」のままにし、二重に送らせない
