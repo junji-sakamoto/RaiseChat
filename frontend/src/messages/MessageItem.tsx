@@ -16,6 +16,13 @@ const time = new Intl.DateTimeFormat("ja-JP", {
   minute: "2-digit",
 });
 
+const dateTime = new Intl.DateTimeFormat("ja-JP", {
+  month: "numeric",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
 /** メッセージ1件。会話とスレッドで共通。編集と削除は、自分のものにだけ表示する(権限はサーバーでも確認する) */
 export const MessageItem = memo(function MessageItem({
   message,
@@ -47,11 +54,20 @@ export const MessageItem = memo(function MessageItem({
             {author.displayName}
           </span>
           <StatusEmoji user={author} />
-          <time dateTime={createdAt} className="text-xs text-slate-500">
+          <time
+            dateTime={createdAt}
+            title={`${dateTime.format(new Date(createdAt))} に送信`}
+            className="text-xs text-slate-500"
+          >
             {time.format(new Date(createdAt))}
           </time>
           {editedAt && !isDeleted && (
-            <span className="text-xs text-slate-500">(編集済み)</span>
+            <span
+              title={`${dateTime.format(new Date(editedAt))} に編集`}
+              className="text-xs text-slate-500"
+            >
+              (編集済み)
+            </span>
           )}
         </p>
         {isDeleted ? (
@@ -83,6 +99,7 @@ export const MessageItem = memo(function MessageItem({
           <button
             type="button"
             onClick={() => onOpenThread(message.id)}
+            title="スレッドを開いて、返信を読みます"
             className="mt-1 rounded px-1 text-sm text-blue-700 hover:underline"
           >
             <span aria-hidden="true">💬 </span>
@@ -96,6 +113,7 @@ export const MessageItem = memo(function MessageItem({
           <button
             type="button"
             onClick={() => setMode("react")}
+            title="絵文字を選んで、このメッセージに反応します"
             className={button}
           >
             リアクション
@@ -104,6 +122,7 @@ export const MessageItem = memo(function MessageItem({
             <button
               type="button"
               onClick={() => onOpenThread(message.id)}
+              title="スレッドを開いて、このメッセージに返信します"
               className={button}
             >
               返信
@@ -114,6 +133,7 @@ export const MessageItem = memo(function MessageItem({
               <button
                 type="button"
                 onClick={() => setMode("edit")}
+                title="自分のメッセージを書き直します"
                 className={button}
               >
                 編集
@@ -121,6 +141,7 @@ export const MessageItem = memo(function MessageItem({
               <button
                 type="button"
                 onClick={() => setMode("delete")}
+                title="自分のメッセージを削除します。確認画面が出ます"
                 className={`${button} text-red-700`}
               >
                 削除

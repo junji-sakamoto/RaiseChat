@@ -157,7 +157,9 @@ test("登録からログイン、会話、DM、キックまで", async ({ browse
     await expect(dialog).toBeHidden();
     await expect(member.getByRole("banner")).toContainText("新しい名前");
     // 相手が付けたリアクションの、押した人の名前が変わる
-    await expect(owner.getByTitle("新しい名前")).toBeVisible();
+    await expect(
+      owner.getByRole("list", { name: "リアクション" }).getByTitle(/新しい名前/),
+    ).toBeVisible();
   });
 
   await test.step("キックすると、相手は見られなくなり、DMも送れなくなる", async () => {

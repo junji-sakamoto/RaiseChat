@@ -72,6 +72,7 @@ function Sidebar({
       <div className="space-y-2 border-b border-slate-200 p-3 text-sm">
         <select
           aria-label="ワークスペースの切り替え"
+          title="参加しているワークスペースを切り替えます"
           value={workspace.id}
           onChange={(event) => void navigate(`/w/${event.target.value}`)}
           className="w-full rounded border border-slate-300 bg-white px-2 py-2 text-base font-bold"
@@ -83,13 +84,18 @@ function Sidebar({
           ))}
         </select>
         <div className="flex justify-between gap-2">
-          <Link to="/workspaces" className="text-blue-700 underline">
+          <Link
+            to="/workspaces"
+            title="ワークスペースの一覧を開きます。新しく作ることもできます"
+            className="text-blue-700 underline"
+          >
             一覧と新規作成
           </Link>
           {workspace.isOwner && (
             <button
               type="button"
               onClick={() => setModal("members")}
+              title="メンバーの招待とキックができます(オーナーだけ)"
               className="text-blue-700 underline"
             >
               メンバー管理
@@ -105,6 +111,7 @@ function Sidebar({
             type="button"
             onClick={() => setModal("browse")}
             aria-label="チャンネルを探す"
+            title="参加できる公開チャンネルを探して、参加します"
             className="text-blue-700 underline"
           >
             探す
@@ -114,6 +121,7 @@ function Sidebar({
               type="button"
               onClick={() => setModal("create")}
               aria-label="チャンネルを作る"
+              title="新しいチャンネルを作ります(オーナーだけ)"
               className="text-blue-700 underline"
             >
               作成
@@ -136,6 +144,7 @@ function Sidebar({
           type="button"
           onClick={() => setModal("dm")}
           aria-label="DMを始める"
+          title="メンバーを選んで、1対1のメッセージを始めます"
           className="text-blue-700 underline"
         >
           始める
@@ -188,7 +197,12 @@ function ChannelLinks({
             >
               <span className="truncate">{channelLabel(channel)}</span>
               {count > 0 ? (
-                <span className="shrink-0 rounded-full bg-red-700 px-2 text-xs leading-5 text-white">
+                <span
+                  title={
+                    isDm ? `未読${count}件` : `あなた宛てのメンション${count}件`
+                  }
+                  className="shrink-0 rounded-full bg-red-700 px-2 text-xs leading-5 text-white"
+                >
                   <span aria-hidden="true">{isDm ? count : `@${count}`}</span>
                   <span className="sr-only">
                     {isDm ? `未読${count}件` : `メンション${count}件`}
@@ -215,6 +229,7 @@ function ProfileButton() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`${user.displayName}(プロフィールを変える)`}
+        title="押すと、アバター、表示名、ステータスを変えられます"
         className="flex min-w-0 items-center gap-2 rounded px-2 py-1 text-sm hover:bg-slate-100"
       >
         <Avatar user={user} size="sm" />
