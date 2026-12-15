@@ -30,6 +30,12 @@ async function send(page: Page, body: string) {
   await page.keyboard.press("Enter");
 }
 
+/** 1×1の小さなPNG画像 */
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+
 const message = (page: Page, body: string) =>
   page.getByRole("list", { name: "メッセージ" }).getByText(body);
 
@@ -121,6 +127,25 @@ test("登録からログイン、会話、DM、キックまで", async ({ browse
     await expect(button(owner, "👍 1")).toBeVisible();
   });
 
+  let imageUrl = "";
+  await test.step("画像を添付して送ると、相手の画面に表示される", async () => {
+    await owner.getByLabel("添付").setInputFiles({
+      name: "写真.png",
+      mimeType: "image/png",
+      buffer: PNG,
+    });
+    await expect(button(owner, "送信")).toBeEnabled();
+    await button(owner, "送信").click();
+    const image = member.getByRole("img", { name: "写真.png" });
+    await expect(image).toBeVisible();
+    // ログインのCookieが届き、画像の中身まで読み込めている
+    await expect
+      .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
+      .toBe(1);
+    imageUrl = (await image.getAttribute("src")) ?? "";
+    expect((await member.request.get(imageUrl)).status()).toBe(200);
+  });
+
   await test.step("キックすると、相手は見られなくなり、DMも送れなくなる", async () => {
     await button(owner, "メンバー管理").click();
     await button(owner, `${memberId}をキック`).click();
@@ -130,5 +155,7 @@ test("登録からログイン、会話、DM、キックまで", async ({ browse
     await button(owner, "閉じる").click();
     await expect(message(owner, "ないしょの話")).toBeVisible();
     await expect(owner.getByText(/送信できません/)).toBeVisible();
+    // 添付ファイルも、URLを知っていても開けない
+    expect((await member.request.get(imageUrl)).status()).toBe(404);
   });
 });

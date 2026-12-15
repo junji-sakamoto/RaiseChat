@@ -43,3 +43,11 @@ services:
       # 値はRenderの画面で入力する。ここには書かない
       - key: DATABASE_URL
         sync: false
+      # 添付ファイルはSupabase Storageに置く。Renderのディスクは再起動で消えるため
+      - key: FILE_STORAGE
+        value: supabase
+      # 値はRenderの画面で入力する。キーは秘密なので、ここには書かない
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false

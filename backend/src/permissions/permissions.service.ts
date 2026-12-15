@@ -129,6 +129,38 @@ export class PermissionsService {
     return message;
   }
 
+  /**
+   * 添付ファイルを開けるか。送信前のものはアップロードした本人だけ、
+   * 送信後のものは、そのメッセージを読める人だけ。それ以外には、存在も知らせない。
+   */
+  async requireAttachmentReader(
+    userId: string,
+    attachmentId: string,
+  ): Promise<{ storageKey: string; fileName: string; mimeType: string }> {
+    const attachment = await this.prisma.attachment.findFirst({
+      where: {
+        id: attachmentId,
+        OR: [
+          { messageId: null, uploaderId: userId },
+          {
+            message: {
+              deletedAt: null,
+              channel: {
+                members: { some: { userId } },
+                workspace: { members: { some: { userId } } },
+              },
+            },
+          },
+        ],
+      },
+      select: { storageKey: true, fileName: true, mimeType: true },
+    });
+    if (!attachment) {
+      throw new ApiError(404, "NOT_FOUND", "ファイルが見つかりません");
+    }
+    return attachment;
+  }
+
   /** 自分のメッセージか。他人のメッセージは、オーナーでも編集や削除ができない */
   async requireMessageAuthor(userId: string, messageId: string): Promise<void> {
     const { authorId } = await this.requireMessageReader(userId, messageId);

@@ -159,10 +159,12 @@ export function MessageList({
             label={formLabel}
             submitLabel={submitLabel}
             members={members}
-            onSubmit={async (body) => {
+            channelId={channelId}
+            onSubmit={async (body, attachmentIds) => {
               const message = await messagesApi.create(channelId, {
                 body,
                 parentId,
+                attachmentIds,
               });
               applyMessage(queryClient, workspaceId, message, true);
               // 過去の分を見ていても、送ったものが見える位置に戻す

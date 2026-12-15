@@ -4,12 +4,36 @@ import { parseEnv } from "../../src/common/env.js";
 const DATABASE_URL = "postgresql://user:secret@localhost:5432/app";
 
 describe("parseEnv", () => {
-  it("正しい設定を読み取り、HOSTとPORTがなければ初期値にする", () => {
+  it("正しい設定を読み取り、省略した項目は初期値にする", () => {
     expect(parseEnv({ DATABASE_URL })).toEqual({
       DATABASE_URL,
       HOST: "127.0.0.1",
       PORT: 3000,
+      FILE_STORAGE: "local",
+      UPLOAD_DIR: "uploads",
     });
+  });
+
+  it("ファイルの保存先を supabase にするなら、接続先とキーがないと断る", () => {
+    const SUPABASE_URL = "https://abcd.supabase.co";
+    const SUPABASE_SECRET_KEY = "sb_secret_value";
+    const supabase = { DATABASE_URL, FILE_STORAGE: "supabase" };
+    expect(() => parseEnv(supabase)).toThrow(/SUPABASE_URL/);
+    expect(() => parseEnv({ ...supabase, SUPABASE_URL })).toThrow(
+      /SUPABASE_SECRET_KEY/,
+    );
+    expect(
+      parseEnv({ ...supabase, SUPABASE_URL, SUPABASE_SECRET_KEY }).FILE_STORAGE,
+    ).toBe("supabase");
+    // 暗号化しない接続先は断り、キーをエラーに含めない
+    const parse = () =>
+      parseEnv({
+        ...supabase,
+        SUPABASE_URL: "http://abcd.supabase.co",
+        SUPABASE_SECRET_KEY,
+      });
+    expect(parse).toThrow(/SUPABASE_URL/);
+    expect(parse).not.toThrow(/sb_secret/);
   });
 
   it("PORTを数値に変換する", () => {

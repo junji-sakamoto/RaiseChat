@@ -23,6 +23,8 @@ export default defineConfig({
       DATABASE_URL:
         "postgresql://raisechat:raisechat@127.0.0.1:5432/raisechat_test",
       REDIS_URL: "redis://127.0.0.1:6379/1",
+      // 添付ファイルは、開発用とは別のフォルダ(backend/uploads/e2e)に置く
+      UPLOAD_DIR: "uploads/e2e",
     },
   },
 });

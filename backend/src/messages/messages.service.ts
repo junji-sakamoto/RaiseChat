@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { attachmentColumns } from "../attachments/attachments.service.js";
 import { ApiError } from "../common/api-error.js";
 import type {
   Message,
@@ -18,6 +19,7 @@ import {
 } from "../permissions/permissions.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { RealtimeGateway } from "../realtime/realtime.gateway.js";
+import { StorageService } from "../storage/storage.service.js";
 import { mentionedLoginIds } from "./mentions.js";
 import type {
   CreateMessageInput,
@@ -44,6 +46,10 @@ const columns = {
   mentions: {
     orderBy: { userId: "asc" },
     select: { user: { select: { id: true, loginId: true, displayName: true } } },
+  },
+  attachments: {
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: attachmentColumns,
   },
 } satisfies Prisma.MessageSelect;
 
@@ -104,6 +110,39 @@ async function findMentioned(
   return members.map(({ userId }) => userId);
 }
 
+/**
+ * 先にアップロードしたファイルを、送信するメッセージに結び付ける。
+ * 自分がこのチャンネルでアップロードし、まだ送っていないものだけ。1つでも違えば、送信ごと取り消す
+ */
+async function attach(
+  tx: Prisma.TransactionClient,
+  input: {
+    messageId: string;
+    channelId: string;
+    userId: string;
+    attachmentIds: string[];
+  },
+): Promise<void> {
+  const { messageId, channelId, userId, attachmentIds } = input;
+  if (attachmentIds.length === 0) return;
+  const { count } = await tx.attachment.updateMany({
+    where: {
+      id: { in: attachmentIds },
+      channelId,
+      uploaderId: userId,
+      messageId: null,
+    },
+    data: { messageId },
+  });
+  if (count !== attachmentIds.length) {
+    throw new ApiError(
+      400,
+      "INVALID_ATTACHMENT",
+      "添付ファイルが見つかりません。選び直してください",
+    );
+  }
+}
+
 /** 保存するメンション。自分で自分を呼んだものは、最初から既読にする */
 const newMention = (userId: string, authorId: string) => ({
   userId,
@@ -116,6 +155,7 @@ export class MessagesService {
     private readonly prisma: PrismaService,
     private readonly permissions: PermissionsService,
     private readonly realtime: RealtimeGateway,
+    private readonly storage: StorageService,
   ) {}
 
   /** 会話の取得。新しい順に50件。before を渡すと、それより古い50件。返信は含めない */
@@ -181,7 +221,7 @@ export class MessagesService {
   async create(
     userId: string,
     channelId: string,
-    { body, parentId }: CreateMessageInput,
+    { body, parentId, attachmentIds }: CreateMessageInput,
   ): Promise<Message> {
     const { workspaceId } = await this.permissions.requireSender(
       userId,
@@ -191,7 +231,7 @@ export class MessagesService {
     const { row, parent } = await this.prisma
       .$transaction(async (tx) => {
         const mentioned = await findMentioned(tx, channelId, body);
-        const row = await tx.message.create({
+        const { id } = await tx.message.create({
           data: {
             channelId,
             authorId: userId,
@@ -201,6 +241,11 @@ export class MessagesService {
               create: mentioned.map((id) => newMention(id, userId)),
             },
           },
+          select: { id: true },
+        });
+        await attach(tx, { messageId: id, channelId, userId, attachmentIds });
+        const row = await tx.message.findUniqueOrThrow({
+          where: { id },
           select: columns,
         });
         return { row, parent: parentId && (await touchParent(tx, parentId)) };
@@ -261,20 +306,32 @@ export class MessagesService {
     );
   }
 
-  /** 削除。行は残し、本文を消して印を付ける。返信は残し、リアクションとメンションは消す */
+  /**
+   * 削除。行は残し、本文を消して印を付ける。返信は残し、リアクション、メンション、添付は消す。
+   * 添付のファイル本体は、データベースの変更が確定してから消す
+   */
   async delete(userId: string, messageId: string): Promise<Message> {
     await this.permissions.requireMessageAuthor(userId, messageId);
-    return this.change(
+    let storageKeys: string[] = [];
+    const message = await this.change(
       messageId,
       "message:deleted",
       { body: "", deletedAt: new Date() },
       async (tx) => {
         await tx.reaction.deleteMany({ where: { messageId } });
         await tx.mention.deleteMany({ where: { messageId } });
+        const files = await tx.attachment.findMany({
+          where: { messageId },
+          select: { storageKey: true },
+        });
+        await tx.attachment.deleteMany({ where: { messageId } });
+        storageKeys = files.map(({ storageKey }) => storageKey);
         // 画面は、削除の配信を受けたときにも件数を取り直す
         return [];
       },
     );
+    await this.storage.remove(storageKeys);
+    return message;
   }
 
   /** リアクションを付ける。すでに付いていれば何もしない */

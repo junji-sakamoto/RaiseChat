@@ -4,6 +4,7 @@ import type { ChannelMember, Message } from "../api/types";
 import { useUser } from "../auth/auth-context";
 import { Modal } from "../components/Modal";
 import { useAction } from "../forms/use-action";
+import { Attachments } from "./Attachments";
 import { MessageBody } from "./MessageBody";
 import { MessageForm } from "./MessageForm";
 import { ReactionModal } from "./ReactionModal";
@@ -75,8 +76,10 @@ export const MessageItem = memo(function MessageItem({
             }}
           />
         ) : (
-          <MessageBody body={body} mentions={message.mentions} />
+          // 添付だけのメッセージでは、本文は空
+          body !== "" && <MessageBody body={body} mentions={message.mentions} />
         )}
+        {!isDeleted && <Attachments attachments={message.attachments} />}
         {!isDeleted && <Reactions message={message} onChange={onChange} />}
         {/* 元のメッセージが削除されても、返信は読める */}
         {onOpenThread && replyCount > 0 && (

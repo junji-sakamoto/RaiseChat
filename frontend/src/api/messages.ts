@@ -5,7 +5,7 @@ import {
   type QueryKey,
 } from "@tanstack/react-query";
 import { request } from "./client";
-import type { Message, MessagePage, ThreadPage } from "./types";
+import type { Attachment, Message, MessagePage, ThreadPage } from "./types";
 import { workspaceKey } from "./workspaces";
 
 type Pages<Page extends MessagePage> = InfiniteData<Page, unknown>;
@@ -47,12 +47,24 @@ const reactionUrl = (messageId: string, emoji: string) =>
   `/api/messages/${messageId}/reactions/${encodeURIComponent(emoji)}`;
 
 export const messagesApi = {
-  /** parentId を渡すと、そのメッセージへの返信になる */
-  create: (channelId: string, body: { body: string; parentId?: string }) =>
+  /** parentId を渡すと、そのメッセージへの返信になる。attachmentIds は先にアップロードしたもの */
+  create: (
+    channelId: string,
+    body: { body: string; parentId?: string; attachmentIds?: string[] },
+  ) =>
     request<Message>(`/api/channels/${channelId}/messages`, {
       method: "POST",
       body,
     }),
+  /** ファイルを1つアップロードする。送信までは、本人にしか見えない */
+  upload: (channelId: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<Attachment>(`/api/channels/${channelId}/attachments`, {
+      method: "POST",
+      body: form,
+    });
+  },
   update: (messageId: string, body: string) =>
     request<Message>(`/api/messages/${messageId}`, {
       method: "PATCH",
@@ -163,3 +175,7 @@ export function applyMessage(
     (data) => putParent(data, message),
   );
 }
+
+/** 添付ファイルを開くURL。権限はサーバーが確かめる */
+export const attachmentUrl = (attachmentId: string) =>
+  `/api/attachments/${attachmentId}`;

@@ -21,6 +21,7 @@ export function errorMessage(error: unknown): string {
 
 /**
  * APIとの通信はすべてここを通す。ログインのCookieはブラウザが自動で送る。
+ * body はJSONにして送る。ファイルは FormData で渡すと、そのまま送る。
  * 断られたら ApiError、サーバーに届かなければ別のエラーを投げる。
  */
 export async function request<T>(
@@ -28,11 +29,12 @@ export async function request<T>(
   options: { method?: string; body?: unknown } = {},
 ): Promise<T> {
   const { method = "GET", body } = options;
+  const isJson = body !== undefined && !(body instanceof FormData);
   const response = await fetch(path, {
     method,
-    headers:
-      body === undefined ? undefined : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    // FormData の区切りの指定は、ブラウザが自動で付ける
+    headers: isJson ? { "Content-Type": "application/json" } : undefined,
+    body: isJson ? JSON.stringify(body) : (body as FormData | undefined),
   });
   if (!response.ok) {
     const { error } = (await response.json()) as ApiErrorBody;

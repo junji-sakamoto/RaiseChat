@@ -35,7 +35,7 @@ Slack風のチームチャットアプリです。ワークスペースの中に
 
 ## 使用技術
 
-言語はTypeScriptで統一しています。バージョンは2026年12月14日時点で実際に使っているものです。ライブラリの正確な版は、`frontend` と `backend` それぞれの `package.json` と `package-lock.json` で固定しています。
+言語はTypeScriptで統一しています。バージョンは2026年12月15日時点で実際に使っているものです。ライブラリの正確な版は、`frontend` と `backend` それぞれの `package.json` と `package-lock.json` で固定しています。
 
 ### 実行環境
 
@@ -74,6 +74,7 @@ Slack風のチームチャットアプリです。ワークスペースの中に
 | Redisの操作 | `ioredis` | 6.1.1 | ログイン確認のキャッシュ、試行回数の記録 |
 | Redisアダプター | `@socket.io/redis-adapter` | 8.3.0 | 配信を複数のサーバーで共有 |
 | Prisma | `prisma`、`@prisma/client`、`@prisma/adapter-pg` | 7.10.1 | データベースの操作 |
+| Supabase Storage | `@supabase/storage-js` | 2.120.0 | 公開時の添付ファイルの保存 |
 | Zod | `zod` | 4.6.7 | 入力の検証 |
 | bcryptjs | `bcryptjs` | 3.0.3 | パスワードのハッシュ化 |
 | cross-env | `cross-env` | 10.1.0 | 本番モードの指定 |
@@ -93,16 +94,8 @@ Slack風のチームチャットアプリです。ワークスペースの中に
 | サービス | プラン | 用途 |
 |---|---|---|
 | Render | 無料 | アプリ(画面、API、配信) |
-| Supabase | 無料 | 公開時のデータベース(PostgreSQL) |
+| Supabase | 無料 | 公開時のデータベース(PostgreSQL)と、添付ファイルの保存(Storage) |
 | Render Key Value | 無料 | 公開時のRedis(互換のValkey 8) |
-
-### 導入予定
-
-バージョンは導入したときに記載します。
-
-| 技術 | 用途 | 時期 |
-|---|---|---|
-| Supabaseのファイル保存 | 公開時の画像、動画の保存 | フェーズ7 |
 
 技術を選んだ理由は [docs/03-architecture.md](docs/03-architecture.md) にまとめています。
 
