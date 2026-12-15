@@ -233,7 +233,11 @@ describe("アバター", () => {
     for (const response of responses) {
       expect(response.status).toBe(404);
       expect(response.body.error.code).toBe("NOT_FOUND");
-      expect(response.get("Content-Security-Policy")).toBeUndefined();
+      // ファイル用の見出しは残さず、画面全体と同じCSPに戻す
+      expect(response.get("Content-Security-Policy")).not.toBe("sandbox");
+      expect(response.get("Content-Security-Policy")).toContain(
+        "script-src 'self'",
+      );
     }
   });
 

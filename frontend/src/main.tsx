@@ -1,3 +1,5 @@
+// 入力の検証を使う前に設定するため、最初に読み込む
+import "./zod-config";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router";

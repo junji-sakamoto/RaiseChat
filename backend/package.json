@@ -15,7 +15,8 @@
     "lint": "oxlint --type-aware --deny-warnings src test",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node scripts/test.mjs run",
-    "db:migrate": "prisma migrate deploy"
+    "db:migrate": "prisma migrate deploy",
+    "seed:demo": "node scripts/seed-demo.mjs"
   },
   "dependencies": {
     "@nestjs/common": "12.6.3",
