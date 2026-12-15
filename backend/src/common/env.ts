@@ -39,6 +39,26 @@ const envSchema = z.object({
   // 待ち受ける範囲。開発中は自分のPCからだけ、公開先では外からも受ける(0.0.0.0)
   HOST: z.string().min(1).default("127.0.0.1"),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  // ファイルの保存先。公開先は再起動でディスクが消えるため、supabase にする(render.yaml)
+  FILE_STORAGE: z.enum(["local", "supabase"]).default("local"),
+  // local のときの保存フォルダ。backendフォルダからの相対パスでもよい
+  UPLOAD_DIR: z.string().min(1).default("uploads"),
+  // supabase のときの接続先と、サーバー専用の秘密のキー
+  SUPABASE_URL: z
+    .url({ protocol: /^https$/, error: "https:// で始まるURLを設定してください" })
+    .optional(),
+  SUPABASE_SECRET_KEY: z.string().min(1).optional(),
+}).superRefine((env, context) => {
+  if (env.FILE_STORAGE !== "supabase") return;
+  for (const key of ["SUPABASE_URL", "SUPABASE_SECRET_KEY"] as const) {
+    if (!env[key]) {
+      context.addIssue({
+        code: "custom",
+        path: [key],
+        message: "FILE_STORAGE が supabase のときは必要です",
+      });
+    }
+  }
 });
 
 export type Env = z.infer<typeof envSchema>;

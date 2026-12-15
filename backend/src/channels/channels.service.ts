@@ -15,6 +15,7 @@ import {
 } from "../permissions/permissions.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { RealtimeGateway } from "../realtime/realtime.gateway.js";
+import { StorageService } from "../storage/storage.service.js";
 import type {
   CreateChannelInput,
   InviteToChannelInput,
@@ -28,6 +29,7 @@ export class ChannelsService {
     private readonly permissions: PermissionsService,
     private readonly realtime: RealtimeGateway,
     private readonly dms: DmsService,
+    private readonly storage: StorageService,
   ) {}
 
   /** 参加中のチャンネルとDM。general を先頭に、残りは名前順。DMは最後に、相手の名前順 */
@@ -98,7 +100,7 @@ export class ChannelsService {
     return channel;
   }
 
-  /** 削除。中のデータも消える */
+  /** 削除。中のデータも消える。添付のファイル本体は、削除が確定してから消す */
   async delete(userId: string, channelId: string): Promise<void> {
     const { workspaceId, type, isDefault } =
       await this.permissions.requireChannelOwner(userId, channelId);
@@ -109,10 +111,20 @@ export class ChannelsService {
         "general は削除できません",
       );
     }
-    const { count } = await this.prisma.channel.deleteMany({
-      where: { id: channelId },
-    });
+    const { count, storageKeys } = await this.prisma.$transaction(
+      async (tx) => {
+        const files = await tx.attachment.findMany({
+          where: { channelId },
+          select: { storageKey: true },
+        });
+        const { count } = await tx.channel.deleteMany({
+          where: { id: channelId },
+        });
+        return { count, storageKeys: files.map(({ storageKey }) => storageKey) };
+      },
+    );
     if (count === 0) throw channelNotFound();
+    await this.storage.remove(storageKeys);
 
     const data = { workspaceId, channelId };
     if (type === "PUBLIC") {

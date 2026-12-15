@@ -98,6 +98,19 @@ export type Message = {
   reactions: Reaction[];
   /** 本文の @ユーザーID のうち、チャンネルの参加者だったもの */
   mentions: { id: string; loginId: string; displayName: string }[];
+  /** 添付ファイル。アップロードした順に並ぶ。削除されたメッセージでは空 */
+  attachments: Attachment[];
+};
+
+/** 添付ファイル。本体は /api/attachments/{id} で開く */
+export type Attachment = {
+  id: string;
+  /** 元のファイル名 */
+  fileName: string;
+  /** 中身から判定した種類。image/png、video/mp4 など */
+  mimeType: string;
+  /** 大きさ(バイト) */
+  size: number;
 };
 
 export type Reaction = {

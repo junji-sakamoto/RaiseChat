@@ -1,21 +1,46 @@
 import { z } from "zod";
+import { MAX_ATTACHMENTS } from "../attachments/file-type.js";
 import { idSchema } from "../common/id-schema.js";
 
 // frontend/src/messages/message-schema.ts にも同じルールがある。変えたら両方を直す
 
-/** メッセージの本文(要件 M-1)。字下げにも意味があるため、前後の空白は削らない */
-export const messageBodySchema = z
+const isBlank = (body: string) => body.trim() === "";
+const BLANK_MESSAGE = "メッセージを入力してください";
+
+/** 本文の文字数と使えない文字。空かどうかは、使う場面ごとに確かめる */
+const bodyTextSchema = z
   .string()
   .max(4000, "4,000文字以内で入力してください")
-  .refine((body) => body.trim() !== "", "メッセージを入力してください")
   // データベースに保存できない文字
   .refine((body) => !body.includes("\0"), "使えない文字が含まれています");
 
-/** 送信。parentId を付けると、そのメッセージへの返信になる */
-export const createMessageSchema = z.object({
-  body: messageBodySchema,
-  parentId: idSchema.optional(),
-});
+/** メッセージの本文(要件 M-1)。字下げにも意味があるため、前後の空白は削らない */
+export const messageBodySchema = bodyTextSchema.refine(
+  (body) => !isBlank(body),
+  BLANK_MESSAGE,
+);
+
+/**
+ * 送信。parentId を付けると、そのメッセージへの返信になる。
+ * attachmentIds は、先にアップロードしたファイル(要件 M-6)。添付があれば、本文は空でもよい
+ */
+export const createMessageSchema = z
+  .object({
+    body: bodyTextSchema,
+    parentId: idSchema.optional(),
+    attachmentIds: z
+      .array(idSchema)
+      .max(MAX_ATTACHMENTS, `添付は${MAX_ATTACHMENTS}件までです`)
+      .refine(
+        (ids) => new Set(ids).size === ids.length,
+        "同じファイルが2回指定されています",
+      )
+      .default([]),
+  })
+  .refine(
+    ({ body, attachmentIds }) => !isBlank(body) || attachmentIds.length > 0,
+    { message: BLANK_MESSAGE, path: ["body"] },
+  );
 
 /** 編集 */
 export const updateMessageSchema = z.object({ body: messageBodySchema });

@@ -6,9 +6,10 @@
 |---|---|---|
 | アプリ(フロントエンドとバックエンド) | Render | 無料 |
 | データベース | Supabase | 無料 |
+| 添付ファイル | Supabase Storage | 無料 |
 | Redis | RenderのKey Value | 無料 |
 
-初回だけ1と2を行う。その後は、`main` にマージして自動チェックが成功すると、Renderが自動で公開する。
+初回だけ1と2を行う(添付ファイルの保存先は、フェーズ7で追加した「1-2」も行う)。その後は、`main` にマージして自動チェックが成功すると、Renderが自動で公開する。
 
 **接続先にはパスワードが含まれる。チャット、コード、ドキュメントに書かない。**
 
@@ -41,12 +42,29 @@ Direct connectionは、無料プランではIPv6でしか使えないため選�
 - 証明書の場所は `DATABASE_CA_FILE` で指定する。PCの外のデータベースには、この指定がないとつながらない
 - アプリとマイグレーションの両方に同じ確認を行う。設定は `backend/src/common/database-connection.ts` にまとめている
 
+### 1-2. 添付ファイルの保存先(Storage)
+
+Renderのディスクは再起動で消えるため、添付ファイルはSupabase Storageに置く。**この準備と、2の環境変数の入力は、フェーズ7のPRをマージする前に行う。** 入力がないと、新しい版は起動に失敗する(Renderは前の版を動かし続ける)。
+
+1. 左の「Storage」→「New bucket」で、入れ物(バケット)を作る
+   - Name: `files`(アプリはこの名前を使う)
+   - Public bucket: **オフ**。オンにすると、URLを知っている人なら誰でも開けてしまう
+   - 「Restrict file size」をオンにして 25 MB、「Restrict MIME types」をオンにして `image/jpeg, image/png, image/gif, image/webp, video/mp4, video/webm`。アプリでも確かめているが、二重に守る
+2. 「Project Settings」→「API Keys」の「Secret keys」で、キー(`sb_secret_` で始まる)をコピーする
+   - **このキーはデータベースのパスワードと同じく秘密。** チャット、コード、ドキュメントに書かない。見せてしまったら、同じ画面でキーを作り直す
+   - 「Publishable key」(`sb_publishable_`)は別物。こちらは使わない
+3. 接続先のURLは `https://プロジェクトのID.supabase.co`。プロジェクトのIDは、データベースの接続先の `postgres.` の後ろの部分で、「Project Settings」→「General」の「Project ID」でも確かめられる
+
+ファイルは、権限を確かめた後に、60秒だけ有効なURL(署名付きURL)へ移動させて表示する。キーはサーバーの中だけで使い、ブラウザには渡さない。
+
 ## 2. Render(アプリ)
 
 1. https://render.com に、GitHubのアカウントで登録する
 2. 「New」→「Blueprint」で、`RaiseChat` リポジトリを選ぶ。設定は `render.yaml` から読み込まれる
 3. `DATABASE_URL` の入力欄に、1で用意した接続先を貼る
 4. 作成すると、ビルドと公開が始まる
+
+添付ファイルのために、`SUPABASE_URL` と `SUPABASE_SECRET_KEY` も入力する(1-2で用意したもの)。すでに公開済みなら、サービスの「Environment」で2つを追加して保存してから、フェーズ7のPRをマージする。`FILE_STORAGE` は `render.yaml` で `supabase` に決めているので、入力は不要。
 
 Redis(`raisechat-redis`)も `render.yaml` から一緒に作られ、接続先の `REDIS_URL` は自動で設定される。入力は不要。無料のKey Valueは、Renderのワークスペースに1つだけ作れる。
 
@@ -61,6 +79,7 @@ Redis(`raisechat-redis`)も `render.yaml` から一緒に作られ、接続先�
 - `https://(公開URL)/api/health` が `{"status":"ok","database":"ok","redis":"ok"}` を返す。`redis` が `ok` でなくてもアプリは動くが、Renderの「Logs」と、`raisechat-redis` が動いているかを確かめる
 - 新規登録、ログアウト、ログインができる
 - `/workspaces` を直接開いても、画面が表示される
+- 画像と動画を添付して送ると、相手の画面に表示される。チャンネルに参加していない人は、ファイルのURLを開いても404になる
 - 存在しないIDで、`X-Forwarded-For` ヘッダーを毎回変えてログインの失敗を繰り返しても、6回目に429になる(接続元を偽っても、回数制限を避けられないことの確認)
 - `CF-Connecting-IP` ヘッダーを付けて送ると、403になる。Renderの手前にあるCloudflareが断るため、アプリには届かない
 
@@ -73,6 +92,9 @@ Renderの「Logs」で理由を確かめる。
 | `DATABASE_URL` の形についての説明 | 接続先の形が崩れている。1の完成形と見比べて直す |
 | `P1000` | パスワードが違う。Supabaseの「Database」→「Settings」でパスワードを作り直し、`DATABASE_URL` も直す |
 | `P1001` | データベースに届かない。Session poolerの接続先か、Supabaseが一時停止していないかを確かめる |
+| `SUPABASE_URL` か `SUPABASE_SECRET_KEY` が必要 | 1-2の値がRenderに入っていない。「Environment」で追加する |
+| 添付の送信で500になり、ログに `Bucket not found` | バケットの名前が `files` になっていない |
+| 添付の送信で500になり、ログに `signature` や `Invalid` を含むもの | キーが違う。Secret keyを貼り直す(Publishable keyではないか確かめる) |
 
 ログや設定の画面を人に見せる前に、パスワードが写っていないかを確かめる。見せてしまったら、すぐにSupabaseでパスワードを作り直し、`DATABASE_URL` も直す。
 

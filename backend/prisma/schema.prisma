@@ -30,6 +30,7 @@ model User {
   messages         Message[]
   reactions        Reaction[]
   mentions         Mention[]
+  attachments      Attachment[]
 }
 
 model Session {
@@ -88,6 +89,7 @@ model Channel {
   createdAt   DateTime        @default(now()) @db.Timestamptz(3)
   members     ChannelMember[]
   messages    Message[]
+  attachments Attachment[]
 
   @@unique([workspaceId, name])
   @@unique([workspaceId, dmKey])
@@ -109,24 +111,25 @@ model ChannelMember {
 
 /// メッセージ。削除しても行は残し、本文を空にして印を付ける
 model Message {
-  id        String     @id @default(uuid(7)) @db.Uuid
-  channelId String     @db.Uuid
-  channel   Channel    @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  authorId  String     @db.Uuid
-  author    User       @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  id          String       @id @default(uuid(7)) @db.Uuid
+  channelId   String       @db.Uuid
+  channel     Channel      @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  authorId    String       @db.Uuid
+  author      User         @relation(fields: [authorId], references: [id], onDelete: Restrict)
   /// スレッドの元のメッセージ。空なら通常の投稿
-  parentId  String?    @db.Uuid
-  parent    Message?   @relation("Thread", fields: [parentId], references: [id], onDelete: Cascade)
-  replies   Message[]  @relation("Thread")
+  parentId    String?      @db.Uuid
+  parent      Message?     @relation("Thread", fields: [parentId], references: [id], onDelete: Cascade)
+  replies     Message[]    @relation("Thread")
   /// 本文(Markdown)
-  body      String
+  body        String
   /// 変更番号。編集、削除、リアクション、返信の増減のたびに1増やす。画面は、番号の大きいほうを新しいとみなす
-  revision  Int        @default(0)
-  createdAt DateTime   @default(now()) @db.Timestamptz(3)
-  editedAt  DateTime?  @db.Timestamptz(3)
-  deletedAt DateTime?  @db.Timestamptz(3)
-  reactions Reaction[]
-  mentions  Mention[]
+  revision    Int          @default(0)
+  createdAt   DateTime     @default(now()) @db.Timestamptz(3)
+  editedAt    DateTime?    @db.Timestamptz(3)
+  deletedAt   DateTime?    @db.Timestamptz(3)
+  reactions   Reaction[]
+  mentions    Mention[]
+  attachments Attachment[]
 
   @@index([channelId, createdAt])
   @@index([parentId, createdAt])
@@ -158,4 +161,29 @@ model Mention {
 
   @@id([messageId, userId])
   @@index([userId, readAt])
+}
+
+/// 添付ファイル。アップロードした時点で作り、送信したときにメッセージと結び付ける
+model Attachment {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  /// 空なら送信前。アップロードした本人だけが開ける
+  messageId  String?  @db.Uuid
+  message    Message? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  /// アップロードしたチャンネル。送信先と同じかを確かめ、チャンネルの削除でファイルも消す
+  channelId  String   @db.Uuid
+  channel    Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  uploaderId String   @db.Uuid
+  uploader   User     @relation(fields: [uploaderId], references: [id], onDelete: Cascade)
+  /// 保存先での名前。アプリが作り、元のファイル名は使わない
+  storageKey String   @unique
+  /// 元のファイル名。表示にだけ使う
+  fileName   String
+  /// 中身から判定した種類
+  mimeType   String
+  size       Int
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([messageId])
+  @@index([channelId])
+  @@index([uploaderId, createdAt])
 }

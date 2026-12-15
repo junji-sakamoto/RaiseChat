@@ -12,17 +12,21 @@ import { useUser } from "../auth/auth-context";
 import { useAction } from "../forms/use-action";
 import { MentionList } from "./MentionList";
 import { mentionCandidates, optionId, typingMention } from "./mentions";
-import { messageBodySchema } from "./message-schema";
+import { messageBodySchema, messageTextSchema } from "./message-schema";
+import { ACCEPT } from "./attachment-rules";
+import { useAttachments } from "./use-attachments";
 
 /**
  * 本文の入力欄。新しい投稿と編集で共通。Enterで送り、Shift + Enterで改行する。
  * 失敗したら入力を残し、ボタンを「再送」にする。@ を入力すると、参加者の候補を出す。
+ * channelId を渡すと、画像や動画を添付できる(新しい投稿だけ)。
  */
 export function MessageForm({
   label,
   submitLabel,
   initialBody = "",
   members = [],
+  channelId,
   onSubmit,
   onCancel,
 }: {
@@ -31,15 +35,20 @@ export function MessageForm({
   initialBody?: string;
   /** メンションの候補にする、チャンネルの参加者 */
   members?: ChannelMember[];
-  onSubmit: (body: string) => Promise<void>;
+  /** 添付をアップロードするチャンネル。渡さなければ添付できない */
+  channelId?: string;
+  /** attachmentIds は、アップロードが終わった添付 */
+  onSubmit: (body: string, attachmentIds: string[]) => Promise<void>;
   /** 渡すと、Escキーと「キャンセル」で取り消せる */
   onCancel?: () => void;
 }) {
   const [body, setBody] = useState(initialBody);
   const [invalid, setInvalid] = useState<string>();
+  const attachments = useAttachments(channelId ?? "");
   const { pending, error, run } = useAction(async () => {
-    await onSubmit(body);
+    await onSubmit(body, attachments.ids);
     setBody("");
+    attachments.clear();
   });
   const input = useRef<HTMLTextAreaElement>(null);
   const errorId = useId();
@@ -55,8 +64,11 @@ export function MessageForm({
   // 参加者が減ると、選んでいた位置に誰もいないことがある
   const active = candidates[Math.min(activeIndex, candidates.length - 1)];
   const editing = onCancel !== undefined;
-  const blank = body.trim() === "";
-  const problem = invalid ?? error;
+  const hasFiles = attachments.ids.length > 0;
+  // 添付があれば、本文は空でも送れる
+  const blank = body.trim() === "" && !hasFiles;
+  const waiting = attachments.uploading || attachments.failed;
+  const problem = invalid ?? error ?? attachments.notice;
 
   // 編集を始めたら、すぐに続きを書けるようにする
   useEffect(() => {
@@ -67,8 +79,9 @@ export function MessageForm({
 
   function submit(event?: SubmitEvent<HTMLFormElement>) {
     event?.preventDefault();
-    if (pending || blank) return;
-    const result = messageBodySchema.safeParse(body);
+    if (pending || blank || waiting) return;
+    const schema = hasFiles ? messageTextSchema : messageBodySchema;
+    const result = schema.safeParse(body);
     setInvalid(result.error?.issues[0].message);
     if (result.success) void run();
   }
@@ -124,7 +137,49 @@ export function MessageForm({
           onChoose={choose}
         />
       )}
+      {attachments.files.length > 0 && (
+        <ul aria-label="添付するファイル" className="mb-2 flex flex-wrap gap-2">
+          {attachments.files.map(({ key, name, attachment, error: failure }) => (
+            <li
+              key={key}
+              className={`flex max-w-full items-center gap-2 rounded border px-2 py-1 text-sm ${failure ? "border-red-600 text-red-700" : "border-slate-300"}`}
+            >
+              <span className="truncate">{name}</span>
+              <span className="shrink-0 text-xs">
+                {failure ?? (attachment ? "" : "アップロード中…")}
+              </span>
+              <button
+                type="button"
+                onClick={() => attachments.remove(key)}
+                disabled={pending}
+                aria-label={`${name} を外す`}
+                className="shrink-0 rounded px-1 hover:bg-slate-200"
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="flex items-end gap-2">
+        {channelId && (
+          // 見た目はボタンだが、押すとファイルを選ぶ画面が開く
+          <label className="shrink-0 cursor-pointer rounded border border-slate-300 bg-white px-3 py-2 hover:bg-slate-100 has-focus-visible:outline-2 has-disabled:cursor-not-allowed has-disabled:opacity-60">
+            添付
+            <input
+              type="file"
+              multiple
+              accept={ACCEPT}
+              disabled={pending}
+              onChange={(event) => {
+                attachments.add([...(event.target.files ?? [])]);
+                // 同じファイルをもう一度選べるようにする
+                event.target.value = "";
+              }}
+              className="sr-only"
+            />
+          </label>
+        )}
         <textarea
           ref={input}
           rows={1}
@@ -167,7 +222,7 @@ export function MessageForm({
         )}
         <button
           type="submit"
-          disabled={pending || blank}
+          disabled={pending || blank || waiting}
           className="shrink-0 rounded bg-slate-900 px-4 py-2 font-medium text-white hover:bg-slate-700 disabled:opacity-60"
         >
           {error ? "再送" : submitLabel}

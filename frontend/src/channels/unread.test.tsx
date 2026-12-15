@@ -26,6 +26,7 @@ function message(id: string, values: Partial<Message> = {}): Message {
     revision: 0,
     reactions: [],
     mentions: [],
+    attachments: [],
     ...values,
   };
 }
